@@ -1,0 +1,9 @@
+{
+  "name": "IHIRWE Trading Co. Ltd — Sales & Reconciliation",
+  "short_name": "IHIRWE Sales",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f4c81",
+  "icons": []
+}
