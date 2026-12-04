@@ -9,6 +9,9 @@ const PORTAL_PINS = {
   manager: "2222"
 };
 
+const KG_PER_PACKAGE = 25;
+const KG_PER_TON = 1000;
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW:', err));
@@ -29,6 +32,7 @@ function getDefaultState() {
     },
     transactions: [],
     expenses: [],
+    publishedHistory: [],
     syncQueue: []
   };
 }
@@ -37,9 +41,24 @@ let state = JSON.parse(localStorage.getItem('ihirwe_state')) || getDefaultState(
 if (!state.assignment) state.assignment = getDefaultState().assignment;
 if (!Array.isArray(state.transactions)) state.transactions = [];
 if (!Array.isArray(state.expenses)) state.expenses = [];
+if (!Array.isArray(state.publishedHistory)) state.publishedHistory = [];
 if (!Array.isArray(state.syncQueue)) state.syncQueue = [];
 if (typeof state.published === 'boolean' && !state.reportStatus) {
   state.reportStatus = state.published ? 'PUBLISHED' : 'DRAFT';
+}
+
+function convertQtyToTons(qty, unit) {
+  const value = Number(qty) || 0;
+  if (unit === 'kg') return value / KG_PER_TON;
+  if (unit === 'package') return (value * KG_PER_PACKAGE) / KG_PER_TON;
+  return value; // 'ton'
+}
+
+function formatQtyUnitLabel(qty, unit) {
+  const value = Number(qty) || 0;
+  if (unit === 'kg') return `${value.toLocaleString('en-US')} kg`;
+  if (unit === 'package') return `${value.toLocaleString('en-US')} pkg (${(value * KG_PER_PACKAGE).toLocaleString('en-US')} kg)`;
+  return `${value.toFixed(3).replace(/\.?0+$/, '')} T`;
 }
 
 function isReportLocked() {
@@ -86,7 +105,7 @@ function updateConnBadge() {
   if (!badge) return;
   badge.className = 'status-badge ' + (state.offline ? 'offline' : 'online');
   const pending = state.syncQueue.length ? ` (${state.syncQueue.length} queued)` : '';
-  badge.textContent = state.offline ? `● Offline Mode${pending}` : `● Online (Cloud Synced)`;
+  badge.textContent = state.offline ? `● Offline Mode${pending}` : `● Online (Auto-Sync)`;
 }
 
 function toggleOffline() {
@@ -148,14 +167,9 @@ async function replaceSaleProof(index) {
       alert("Upload failed. Please check your connection and try again.");
       return;
     }
-
     const oldPath = extractProofPath(tx.proofUrl);
-    if (oldPath) {
-      await sb.storage.from('proofs').remove([oldPath]);
-    }
-    if (tx.id) {
-      await sb.from('transactions').update({ proof_url: newUrl }).eq('id', tx.id);
-    }
+    if (oldPath) await sb.storage.from('proofs').remove([oldPath]);
+    if (tx.id) await sb.from('transactions').update({ proof_url: newUrl }).eq('id', tx.id);
 
     tx.proofUrl = newUrl;
     tx.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Proof</a>`;
@@ -181,14 +195,9 @@ async function replaceExpenseProof(index) {
       alert("Upload failed. Please check your connection and try again.");
       return;
     }
-
     const oldPath = extractProofPath(exp.proofUrl);
-    if (oldPath) {
-      await sb.storage.from('proofs').remove([oldPath]);
-    }
-    if (exp.id) {
-      await sb.from('expenses').update({ proof_url: newUrl }).eq('id', exp.id);
-    }
+    if (oldPath) await sb.storage.from('proofs').remove([oldPath]);
+    if (exp.id) await sb.from('expenses').update({ proof_url: newUrl }).eq('id', exp.id);
 
     exp.proofUrl = newUrl;
     exp.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Receipt</a>`;
@@ -205,12 +214,8 @@ async function deleteSaleProof(index) {
   if (!tx) return;
 
   const filePath = extractProofPath(tx.proofUrl);
-  if (filePath && !state.offline && sb) {
-    await sb.storage.from('proofs').remove([filePath]);
-  }
-  if (tx.id && !state.offline && sb) {
-    await sb.from('transactions').update({ proof_url: null }).eq('id', tx.id);
-  }
+  if (filePath && !state.offline && sb) await sb.storage.from('proofs').remove([filePath]);
+  if (tx.id && !state.offline && sb) await sb.from('transactions').update({ proof_url: null }).eq('id', tx.id);
 
   tx.proofUrl = null;
   tx.proof = "Removed";
@@ -226,12 +231,8 @@ async function deleteExpenseProof(index) {
   if (!exp) return;
 
   const filePath = extractProofPath(exp.proofUrl);
-  if (filePath && !state.offline && sb) {
-    await sb.storage.from('proofs').remove([filePath]);
-  }
-  if (exp.id && !state.offline && sb) {
-    await sb.from('expenses').update({ proof_url: null }).eq('id', exp.id);
-  }
+  if (filePath && !state.offline && sb) await sb.storage.from('proofs').remove([filePath]);
+  if (exp.id && !state.offline && sb) await sb.from('expenses').update({ proof_url: null }).eq('id', exp.id);
 
   exp.proofUrl = null;
   exp.proof = "Removed";
@@ -248,12 +249,8 @@ async function deleteSaleRow(index) {
   if (!confirm(`Delete transaction for ${tx.client} (${tx.txId})?`)) return;
 
   const filePath = extractProofPath(tx.proofUrl);
-  if (filePath && !state.offline && sb) {
-    await sb.storage.from('proofs').remove([filePath]);
-  }
-  if (tx.id && !state.offline && sb) {
-    await sb.from('transactions').delete().eq('id', tx.id);
-  }
+  if (filePath && !state.offline && sb) await sb.storage.from('proofs').remove([filePath]);
+  if (tx.id && !state.offline && sb) await sb.from('transactions').delete().eq('id', tx.id);
 
   state.transactions.splice(index, 1);
   saveState();
@@ -269,15 +266,71 @@ async function deleteExpenseRow(index) {
   if (!confirm(`Delete expense "${exp.desc}" (${fmt(exp.amount)} RWF)?`)) return;
 
   const filePath = extractProofPath(exp.proofUrl);
-  if (filePath && !state.offline && sb) {
-    await sb.storage.from('proofs').remove([filePath]);
-  }
-  if (exp.id && !state.offline && sb) {
-    await sb.from('expenses').delete().eq('id', exp.id);
-  }
+  if (filePath && !state.offline && sb) await sb.storage.from('proofs').remove([filePath]);
+  if (exp.id && !state.offline && sb) await sb.from('expenses').delete().eq('id', exp.id);
 
   state.expenses.splice(index, 1);
   saveState();
+}
+
+function buildReportSnapshot() {
+  const assignedTons = Number(state.assignment.tons) || 0;
+  const pricePerTon = Number(state.assignment.pricePerTon) || 0;
+  const targetSales = assignedTons * pricePerTon;
+  const tonsSold = state.transactions.reduce((s, t) => s + (Number(t.tons) || 0), 0);
+  const remTons = Math.max(0, assignedTons - tonsSold);
+
+  let cashTotal = 0, momoTotal = 0, bankTotal = 0, otherDigitalTotal = 0, creditTotal = 0;
+  state.transactions.forEach(t => {
+    const paid = Number(t.paid) || 0;
+    if (t.channel === "Cash at Hand") cashTotal += paid;
+    else if (t.channel === "MTN MoMo") momoTotal += paid;
+    else if (t.channel === "I&M Bank") bankTotal += paid;
+    else otherDigitalTotal += paid;
+    creditTotal += Number(t.credit) || 0;
+  });
+
+  const digitalTotal = momoTotal + bankTotal + otherDigitalTotal;
+  const expTotal = state.expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const fundsCollected = cashTotal + digitalTotal;
+  const totalAccounted = fundsCollected + creditTotal + expTotal;
+  const variance = totalAccounted - targetSales;
+  const pct = targetSales > 0 ? ((totalAccounted / targetSales) * 100).toFixed(1) : "0.0";
+
+  return {
+    id: state.assignmentId || `local-${Date.now()}`,
+    date: new Date().toISOString().split('T')[0],
+    worker: state.assignment.worker,
+    product: state.assignment.product,
+    status: state.reportStatus,
+    assignedTons,
+    pricePerTon,
+    targetSales,
+    tonsSold,
+    remTons,
+    cashTotal,
+    momoTotal,
+    bankTotal,
+    otherDigitalTotal,
+    digitalTotal,
+    creditTotal,
+    expTotal,
+    fundsCollected,
+    totalAccounted,
+    variance,
+    pct,
+    txCount: state.transactions.length,
+    expCount: state.expenses.length
+  };
+}
+
+function recordPublishedSnapshot(snap) {
+  const idx = state.publishedHistory.findIndex(item => String(item.id) === String(snap.id));
+  if (idx >= 0) {
+    state.publishedHistory[idx] = snap;
+  } else {
+    state.publishedHistory.unshift(snap);
+  }
 }
 
 async function flushSyncQueue() {
@@ -318,11 +371,51 @@ async function flushSyncQueue() {
   saveState();
 }
 
+async function loadPublishedHistoryFromCloud() {
+  if (state.offline || !sb) return;
+  const { data: batches, error } = await sb
+    .from('assignments')
+    .select('*')
+    .in('status', ['PUBLISHED', 'VERIFIED'])
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error || !batches) return;
+
+  state.publishedHistory = batches.map(b => ({
+    id: b.id,
+    date: b.created_at ? b.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+    worker: b.worker_name,
+    product: b.product_name,
+    status: b.status,
+    assignedTons: Number(b.tons_assigned) || 0,
+    pricePerTon: Number(b.price_per_ton) || 0,
+    targetSales: (Number(b.tons_assigned) || 0) * (Number(b.price_per_ton) || 0),
+    tonsSold: 0,
+    remTons: Number(b.tons_assigned) || 0,
+    cashTotal: 0,
+    momoTotal: 0,
+    bankTotal: 0,
+    otherDigitalTotal: 0,
+    digitalTotal: 0,
+    creditTotal: 0,
+    expTotal: 0,
+    fundsCollected: 0,
+    totalAccounted: 0,
+    variance: -((Number(b.tons_assigned) || 0) * (Number(b.price_per_ton) || 0)),
+    pct: "0.0",
+    txCount: 0,
+    expCount: 0
+  }));
+}
+
 async function loadLatestFromCloud(onLoaded) {
   if (state.offline || !sb) {
     if (typeof onLoaded === 'function') onLoaded();
     return;
   }
+
+  await loadPublishedHistoryFromCloud();
 
   const { data: latest, error } = await sb
     .from('assignments')
@@ -384,6 +477,10 @@ async function loadLatestFromCloud(onLoaded) {
     }));
   }
 
+  if (state.reportStatus === 'PUBLISHED' || state.reportStatus === 'VERIFIED') {
+    recordPublishedSnapshot(buildReportSnapshot());
+  }
+
   saveState(onLoaded);
 }
 
@@ -394,14 +491,15 @@ function renderReport() {
   const repDate = document.getElementById('repDate');
   if (!repDate) return;
 
-  repDate.textContent = new Date().toISOString().split('T')[0];
-  document.getElementById('repWorker').textContent = state.assignment.worker;
+  const snap = buildReportSnapshot();
+  repDate.textContent = snap.date;
+  document.getElementById('repWorker').textContent = snap.worker;
 
   const statusEl = document.getElementById('repStatus');
-  if (state.reportStatus === 'VERIFIED') {
+  if (snap.status === 'VERIFIED') {
     statusEl.textContent = "VERIFIED BY MANAGER";
     statusEl.style.color = "var(--accent)";
-  } else if (state.reportStatus === 'PUBLISHED') {
+  } else if (snap.status === 'PUBLISHED') {
     statusEl.textContent = "PUBLISHED & SENT TO MANAGER";
     statusEl.style.color = "var(--primary)";
   } else {
@@ -409,43 +507,42 @@ function renderReport() {
     statusEl.style.color = "var(--warning)";
   }
 
-  const targetSales = state.assignment.tons * state.assignment.pricePerTon;
-  const tonsSold = state.transactions.reduce((s, t) => s + t.tons, 0);
-  const remTons = Math.max(0, state.assignment.tons - tonsSold);
+  // Introduction, Executive Summary narrative & Conclusion
+  const introEl = document.getElementById('reportIntroText');
+  if (introEl) {
+    introEl.textContent =
+      `This report documents the field sales, payment collections, stock movement, and daily operating expenses for batch "${snap.product}" assigned to ${snap.worker} on ${snap.date} under IHIRWE Trading Co. Ltd (TIN: 107287445). Expected batch revenue at ${fmt(snap.pricePerTon)} RWF/Ton across ${snap.assignedTons.toFixed(2)} Tons is ${fmt(snap.targetSales)} RWF.`;
+  }
 
-  let cashTotal = 0, digitalTotal = 0, creditTotal = 0;
-  state.transactions.forEach(t => {
-    if (t.channel === "Cash at Hand") cashTotal += t.paid;
-    else digitalTotal += t.paid;
-    creditTotal += t.credit;
-  });
+  const execNoteEl = document.getElementById('reportExecNarrative');
+  if (execNoteEl) {
+    execNoteEl.textContent =
+      `Out of ${snap.assignedTons.toFixed(2)} Tons assigned, ${snap.tonsSold.toFixed(2)} Tons have been sold with ${snap.remTons.toFixed(2)} Tons remaining. Total funds collected equal ${fmt(snap.fundsCollected)} RWF (Cash: ${fmt(snap.cashTotal)} RWF, MTN MoMo: ${fmt(snap.momoTotal)} RWF, I&M Bank: ${fmt(snap.bankTotal)} RWF${snap.otherDigitalTotal ? `, Other Digital/Agent: ${fmt(snap.otherDigitalTotal)} RWF` : ''}), open credit equals ${fmt(snap.creditTotal)} RWF, and operating expenses equal ${fmt(snap.expTotal)} RWF (${snap.pct}% of target).`;
+  }
 
-  const expTotal = state.expenses.reduce((s, x) => s + x.amount, 0);
-  const fundsCollected = cashTotal + digitalTotal;
-  const totalAccounted = fundsCollected + creditTotal + expTotal;
-  const variance = totalAccounted - targetSales;
-  const pct = targetSales > 0 ? ((totalAccounted / targetSales) * 100).toFixed(1) : "0.0";
+  const conclEl = document.getElementById('reportConclusionText');
+  const conclWorkerEl = document.getElementById('conclusionWorkerName');
+  if (conclEl) {
+    conclEl.textContent =
+      `Total accounted value stands at ${fmt(snap.totalAccounted)} RWF with a variance of ${fmt(snap.variance)} RWF against the ${fmt(snap.targetSales)} RWF batch target across ${snap.txCount} sales entries and ${snap.expCount} expense entries. Current report status is ${snap.status}.`;
+  }
+  if (conclWorkerEl) {
+    conclWorkerEl.textContent = snap.worker;
+  }
 
-  document.getElementById('kpiAssigned').textContent = state.assignment.tons.toFixed(2) + " Tons";
-  document.getElementById('kpiPriceInfo').textContent = "Target: " + fmt(targetSales) + " RWF";
-  document.getElementById('kpiRemaining').textContent = remTons.toFixed(2) + " Tons";
-  document.getElementById('kpiSoldInfo').textContent = tonsSold.toFixed(2) + " Tons Sold";
-  document.getElementById('kpiCollected').textContent = fmt(fundsCollected) + " RWF";
-  document.getElementById('kpiCreditInfo').textContent = "Credit Owed: " + fmt(creditTotal) + " RWF";
-  document.getElementById('kpiRealization').textContent = pct + "%";
-  document.getElementById('kpiVariance').textContent = "Variance: " + fmt(variance) + " RWF";
-
-  const share = v => targetSales > 0 ? ((v / targetSales) * 100).toFixed(1) + "%" : "0.0%";
+  const share = v => snap.targetSales > 0 ? ((v / snap.targetSales) * 100).toFixed(1) + "%" : "0.0%";
   document.getElementById('execSummaryBody').innerHTML = `
-    <tr><td>Cash Received at Hand</td><td class="num">${fmt(cashTotal)}</td><td class="num">${share(cashTotal)}</td><td>Physical cash handed over</td></tr>
-    <tr><td>Verified MoMo & I&M Bank Transfers</td><td class="num">${fmt(digitalTotal)}</td><td class="num">${share(digitalTotal)}</td><td>Duplicates automatically blocked</td></tr>
-    <tr class="total-row"><td>Subtotal: Actual Cash & Digital Funds Collected</td><td class="num">${fmt(fundsCollected)}</td><td class="num">${share(fundsCollected)}</td><td>Verified funds received</td></tr>
-    <tr><td>Customer Credit Owed (Open Receivables)</td><td class="num">${fmt(creditTotal)}</td><td class="num">${share(creditTotal)}</td><td>Approved credit balances</td></tr>
-    <tr><td>Operating Expenses Paid from Daily Sales</td><td class="num">${fmt(expTotal)}</td><td class="num">${share(expTotal)}</td><td>Daily cash operating expenditure</td></tr>
-    <tr class="total-row"><td>TOTAL SALES VALUE ACCOUNTED FOR</td><td class="num">${fmt(totalAccounted)}</td><td class="num">${pct}%</td><td>Paid + Credit + Expenses</td></tr>
-    <tr><td>Intended Daily Sales Target (${state.assignment.tons} Tons)</td><td class="num">${fmt(targetSales)}</td><td class="num">100.0%</td><td>Baseline expected sales value</td></tr>
-    <tr style="color:${variance < 0 ? 'var(--danger)' : 'var(--accent)'}; font-weight:700;">
-      <td>Remaining Unexplained Variance / Shortfall</td><td class="num">${fmt(variance)}</td><td class="num">${share(variance)}</td><td>Auto-reconciled difference</td>
+    <tr><td>Cash Received at Hand</td><td class="num">${fmt(snap.cashTotal)}</td><td class="num">${share(snap.cashTotal)}</td><td>Physical cash handed over</td></tr>
+    <tr><td>MTN MoMo Collections</td><td class="num">${fmt(snap.momoTotal)}</td><td class="num">${share(snap.momoTotal)}</td><td>Verified MTN MoMo payments</td></tr>
+    <tr><td>I&M Bank Transfers</td><td class="num">${fmt(snap.bankTotal)}</td><td class="num">${share(snap.bankTotal)}</td><td>Direct I&M Bank payments</td></tr>
+    ${snap.otherDigitalTotal ? `<tr><td>Agent / Other Digital Payments</td><td class="num">${fmt(snap.otherDigitalTotal)}</td><td class="num">${share(snap.otherDigitalTotal)}</td><td>Agent deposits / other channels</td></tr>` : ''}
+    <tr class="total-row"><td>Subtotal: Actual Cash & Digital Funds Collected</td><td class="num">${fmt(snap.fundsCollected)}</td><td class="num">${share(snap.fundsCollected)}</td><td>Verified funds received</td></tr>
+    <tr><td>Customer Credit Owed (Open Receivables)</td><td class="num">${fmt(snap.creditTotal)}</td><td class="num">${share(snap.creditTotal)}</td><td>Approved credit balances</td></tr>
+    <tr><td>Operating Expenses Paid from Daily Sales</td><td class="num">${fmt(snap.expTotal)}</td><td class="num">${share(snap.expTotal)}</td><td>Daily cash operating expenditure</td></tr>
+    <tr class="total-row"><td>TOTAL SALES VALUE ACCOUNTED FOR</td><td class="num">${fmt(snap.totalAccounted)}</td><td class="num">${snap.pct}%</td><td>Paid + Credit + Expenses</td></tr>
+    <tr><td>Intended Daily Sales Target (${snap.assignedTons} Tons)</td><td class="num">${fmt(snap.targetSales)}</td><td class="num">100.0%</td><td>Baseline expected sales value</td></tr>
+    <tr style="color:${snap.variance < 0 ? 'var(--danger)' : 'var(--accent)'}; font-weight:700;">
+      <td>Remaining Unexplained Variance / Shortfall</td><td class="num">${fmt(snap.variance)}</td><td class="num">${share(snap.variance)}</td><td>Auto-reconciled difference</td>
     </tr>
   `;
 
@@ -453,6 +550,7 @@ function renderReport() {
   const canEditDraft = !isReportLocked();
 
   state.transactions.forEach((t, idx) => {
+    const qtyLabel = t.unitLabel ? `${t.quality} (${t.unitLabel} / ${Number(t.tons).toFixed(3)} T)` : `${t.quality} (${t.tons} T)`;
     const actions = canEditDraft
       ? ` <button type="button" onclick="replaceSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
         (t.proofUrl ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
@@ -462,7 +560,7 @@ function renderReport() {
     regHtml += `<tr>
       <td>${idx + 1}</td>
       <td><strong>${t.client}</strong></td>
-      <td>${t.quality} (${t.tons} T)</td>
+      <td>${qtyLabel}</td>
       <td>${t.channel}</td>
       <td><code>${t.txId}</code></td>
       <td>${t.time}</td>
@@ -494,9 +592,9 @@ function renderReport() {
 
   regHtml += `<tr class="total-row">
     <td colspan="6">GRAND TOTAL ACCOUNTED FOR (PAID + CREDIT + EXPENSES)</td>
-    <td class="num">${fmt(fundsCollected)}</td>
-    <td class="num">${fmt(creditTotal + expTotal)}</td>
-    <td><strong>${fmt(totalAccounted)} RWF</strong></td>
+    <td class="num">${fmt(snap.fundsCollected)}</td>
+    <td class="num">${fmt(snap.creditTotal + snap.expTotal)}</td>
+    <td><strong>${fmt(snap.totalAccounted)} RWF</strong></td>
   </tr>`;
   document.getElementById('registerBody').innerHTML = regHtml;
 
