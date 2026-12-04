@@ -16,18 +16,49 @@
     <small>TIN: 107287445 | I&M Bank: 20091824001</small>
   </div>
   <div class="controls">
-    <span id="connStatus" class="status-badge online" onclick="toggleOffline()">● Online (Synced)</span>
+    <span id="connStatus" class="status-badge online" onclick="toggleOffline()">● Online (Cloud Synced)</span>
     <select id="langSelect" onchange="changeLang(this.value)">
       <option value="en">English (Default)</option>
       <option value="rw">Kinyarwanda</option>
       <option value="fr">Français</option>
     </select>
-    <button class="role-btn active" id="btnWorker" onclick="switchRole('worker')" data-i18n="workerView">Worker Portal</button>
-    <button class="role-btn" id="btnManager" onclick="switchRole('manager')" data-i18n="managerView">Manager Portal</button>
+    <span id="portalControls" class="hidden" style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button class="role-btn" id="btnWorker" onclick="switchRole('worker')" data-i18n="workerView">Worker Portal</button>
+      <button class="role-btn" id="btnManager" onclick="switchRole('manager')" data-i18n="managerView">Manager Portal</button>
+      <button class="role-btn" onclick="logoutUser()" data-i18n="logoutBtn">Sign Out</button>
+    </span>
   </div>
 </header>
 
-<div class="container">
+<!-- LOGIN PAGE -->
+<div id="loginScreen" class="container login-wrap">
+  <div class="card">
+    <h2 style="margin:0 0 6px;" data-i18n="loginTitle">System Sign In</h2>
+    <p style="margin:0 0 16px; color:var(--muted); font-size:0.9rem;" data-i18n="loginSubtitle">
+      Select your portal role and enter your access PIN to continue.
+    </p>
+    <form id="loginForm" onsubmit="handleLogin(event)" class="login-box">
+      <div class="form-group">
+        <label data-i18n="roleLabel">Portal Role</label>
+        <select id="loginRole">
+          <option value="worker" data-i18n="workerView">Worker Portal</option>
+          <option value="manager" data-i18n="managerView">Manager Portal</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label data-i18n="pinLabel">Access PIN</label>
+        <input type="password" id="loginPin" placeholder="Enter PIN" required />
+      </div>
+      <button type="submit" class="btn" data-i18n="loginBtn">Sign In to Portal</button>
+      <div class="login-hint">
+        Default test PINs (change in <code>app.js</code>): <strong>Worker:</strong> <code>1111</code> | <strong>Manager:</strong> <code>2222</code>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MAIN PORTAL SHELL (SHOWN AFTER LOGIN) -->
+<div id="appShell" class="container hidden">
 
   <!-- KPI SUMMARY -->
   <div class="grid no-print">
@@ -53,7 +84,7 @@
     </div>
   </div>
 
-  <!-- MANAGER VIEW: ASSIGN TASK -->
+  <!-- MANAGER PORTAL -->
   <div id="managerSection" class="card hidden no-print">
     <h2 style="margin-top:0;" data-i18n="assignTaskTitle">Manager: Assign Batch & Set Price</h2>
     <div class="form-grid">
@@ -79,8 +110,8 @@
     </div>
   </div>
 
-  <!-- WORKER VIEW: LOG TRANSACTION & EXPENSES -->
-  <div id="workerSection" class="no-print">
+  <!-- WORKER PORTAL -->
+  <div id="workerSection" class="hidden no-print">
     <div class="card">
       <h2 style="margin-top:0;" data-i18n="logSaleTitle">1. Record Customer Sale & Payment Proof</h2>
       <form id="saleForm" onsubmit="addSale(event)">
