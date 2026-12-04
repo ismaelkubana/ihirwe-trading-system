@@ -1,10 +1,15 @@
-const CACHE_NAME = 'ihirwe-cache-v1.3';
+const CACHE_NAME = 'ihirwe-cache-v1.5';
 const ASSETS = [
   './',
   './index.html',
+  './login.js',
+  './manager.html',
+  './manager.js',
+  './worker.html',
+  './worker.js',
+  './shared.js',
   './style.css',
   './languages.js',
-  './app.js',
   './manifest.json'
 ];
 
