@@ -15,13 +15,22 @@ document.addEventListener('DOMContentLoaded', () => {
 function switchWorkerTab(tabName) {
   activeWorkerTab = tabName;
   const tabs = ['stock', 'revenue', 'selling', 'expenses', 'report'];
+
   tabs.forEach(t => {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
     const panel = document.getElementById(`tab${cap}`);
     const btn = document.getElementById(`tabBtn${cap}`);
-    if (panel) panel.classList.toggle('hidden', t !== tabName);
-    if (btn) btn.classList.toggle('active', t === tabName);
+    const isCurrent = t === tabName;
+
+    if (panel) {
+      panel.classList.toggle('hidden', !isCurrent);
+    }
+    if (btn) {
+      btn.classList.toggle('active', isCurrent);
+      btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+    }
   });
+
   renderAllWorkerTabs();
 }
 
