@@ -47,11 +47,20 @@ if (typeof state.published === 'boolean' && !state.reportStatus) {
   state.reportStatus = state.published ? 'PUBLISHED' : 'DRAFT';
 }
 
+function normalizeMethodLabel(channel) {
+  if (channel === "MTN MoMo" || channel === "MoMo" || channel === "MTN") return "MTN";
+  if (channel === "I&M Bank") return "I&M Bank";
+  if (channel === "Cash at Hand") return "Cash";
+  if (channel === "I&M Agent Deposit") return "I&M Agent";
+  if (channel === "Partial Paid + Credit") return "Partial + Credit";
+  return channel || "Other";
+}
+
 function convertQtyToTons(qty, unit) {
   const value = Number(qty) || 0;
   if (unit === 'kg') return value / KG_PER_TON;
   if (unit === 'package') return (value * KG_PER_PACKAGE) / KG_PER_TON;
-  return value; // 'ton'
+  return value;
 }
 
 function formatQtyUnitLabel(qty, unit) {
@@ -172,7 +181,7 @@ async function replaceSaleProof(index) {
     if (tx.id) await sb.from('transactions').update({ proof_url: newUrl }).eq('id', tx.id);
 
     tx.proofUrl = newUrl;
-    tx.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Proof</a>`;
+    tx.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View</a>`;
     saveState();
   });
 }
@@ -200,7 +209,7 @@ async function replaceExpenseProof(index) {
     if (exp.id) await sb.from('expenses').update({ proof_url: newUrl }).eq('id', exp.id);
 
     exp.proofUrl = newUrl;
-    exp.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Receipt</a>`;
+    exp.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View</a>`;
     saveState();
   });
 }
@@ -273,63 +282,88 @@ async function deleteExpenseRow(index) {
   saveState();
 }
 
-function buildReportSnapshot() {
-  const assignedTons = Number(state.assignment.tons) || 0;
-  const pricePerTon = Number(state.assignment.pricePerTon) || 0;
-  const targetSales = assignedTons * pricePerTon;
-  const tonsSold = state.transactions.reduce((s, t) => s + (Number(t.tons) || 0), 0);
-  const remTons = Math.max(0, assignedTons - tonsSold);
-
-  let cashTotal = 0, momoTotal = 0, bankTotal = 0, otherDigitalTotal = 0, creditTotal = 0;
-  state.transactions.forEach(t => {
-    const paid = Number(t.paid) || 0;
-    if (t.channel === "Cash at Hand") cashTotal += paid;
-    else if (t.channel === "MTN MoMo") momoTotal += paid;
-    else if (t.channel === "I&M Bank") bankTotal += paid;
-    else otherDigitalTotal += paid;
-    creditTotal += Number(t.credit) || 0;
-  });
-
-  const digitalTotal = momoTotal + bankTotal + otherDigitalTotal;
-  const expTotal = state.expenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const fundsCollected = cashTotal + digitalTotal;
-  const totalAccounted = fundsCollected + creditTotal + expTotal;
-  const variance = totalAccounted - targetSales;
-  const pct = targetSales > 0 ? ((totalAccounted / targetSales) * 100).toFixed(1) : "0.0";
-
-  return {
+function buildReportSnapshot(customSource) {
+  const src = customSource || {
     id: state.assignmentId || `local-${Date.now()}`,
     date: new Date().toISOString().split('T')[0],
     worker: state.assignment.worker,
     product: state.assignment.product,
     status: state.reportStatus,
+    assignedTons: Number(state.assignment.tons) || 0,
+    pricePerTon: Number(state.assignment.pricePerTon) || 0,
+    transactions: state.transactions,
+    expenses: state.expenses
+  };
+
+  const assignedTons = Number(src.assignedTons) || 0;
+  const pricePerTon = Number(src.pricePerTon) || 0;
+  const targetSales = assignedTons * pricePerTon;
+  const txs = Array.isArray(src.transactions) ? src.transactions : [];
+  const exps = Array.isArray(src.expenses) ? src.expenses : [];
+
+  const tonsSold = txs.reduce((s, t) => s + (Number(t.tons) || 0), 0);
+  const remTons = Math.max(0, assignedTons - tonsSold);
+
+  const usedMethods = {};
+  let totalPaid = 0;
+  let creditTotal = 0;
+
+  txs.forEach(t => {
+    const method = normalizeMethodLabel(t.channel);
+    const paid = Number(t.paid) || 0;
+    const credit = Number(t.credit) || 0;
+    totalPaid += paid;
+    creditTotal += credit;
+    if (paid > 0) {
+      usedMethods[method] = (usedMethods[method] || 0) + paid;
+    }
+  });
+
+  const expTotal = exps.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const revenueBeforeExpenses = totalPaid + creditTotal;
+  const revenueAfterExpenses = revenueBeforeExpenses - expTotal;
+  const fundsAfterExpenses = totalPaid - expTotal;
+  const pctBeforeExp = targetSales > 0 ? ((revenueBeforeExpenses / targetSales) * 100).toFixed(1) : "0.0";
+  const pctAfterExp = targetSales > 0 ? ((revenueAfterExpenses / targetSales) * 100).toFixed(1) : "0.0";
+
+  return {
+    id: src.id,
+    date: src.date || new Date().toISOString().split('T')[0],
+    worker: src.worker,
+    product: src.product,
+    status: src.status || 'DRAFT',
     assignedTons,
     pricePerTon,
     targetSales,
     tonsSold,
     remTons,
-    cashTotal,
-    momoTotal,
-    bankTotal,
-    otherDigitalTotal,
-    digitalTotal,
+    usedMethods,
+    totalPaid,
     creditTotal,
     expTotal,
-    fundsCollected,
-    totalAccounted,
-    variance,
-    pct,
-    txCount: state.transactions.length,
-    expCount: state.expenses.length
+    revenueBeforeExpenses,
+    revenueAfterExpenses,
+    fundsAfterExpenses,
+    pctBeforeExp,
+    pctAfterExp,
+    txCount: txs.length,
+    expCount: exps.length,
+    transactions: txs,
+    expenses: exps
   };
 }
 
 function recordPublishedSnapshot(snap) {
-  const idx = state.publishedHistory.findIndex(item => String(item.id) === String(snap.id));
+  const cleanSnap = {
+    ...snap,
+    transactions: snap.transactions.map(t => ({ ...t })),
+    expenses: snap.expenses.map(e => ({ ...e }))
+  };
+  const idx = state.publishedHistory.findIndex(item => String(item.id) === String(cleanSnap.id));
   if (idx >= 0) {
-    state.publishedHistory[idx] = snap;
+    state.publishedHistory[idx] = cleanSnap;
   } else {
-    state.publishedHistory.unshift(snap);
+    state.publishedHistory.unshift(cleanSnap);
   }
 }
 
@@ -382,31 +416,58 @@ async function loadPublishedHistoryFromCloud() {
 
   if (error || !batches) return;
 
-  state.publishedHistory = batches.map(b => ({
-    id: b.id,
-    date: b.created_at ? b.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
-    worker: b.worker_name,
-    product: b.product_name,
-    status: b.status,
-    assignedTons: Number(b.tons_assigned) || 0,
-    pricePerTon: Number(b.price_per_ton) || 0,
-    targetSales: (Number(b.tons_assigned) || 0) * (Number(b.price_per_ton) || 0),
-    tonsSold: 0,
-    remTons: Number(b.tons_assigned) || 0,
-    cashTotal: 0,
-    momoTotal: 0,
-    bankTotal: 0,
-    otherDigitalTotal: 0,
-    digitalTotal: 0,
-    creditTotal: 0,
-    expTotal: 0,
-    fundsCollected: 0,
-    totalAccounted: 0,
-    variance: -((Number(b.tons_assigned) || 0) * (Number(b.price_per_ton) || 0)),
-    pct: "0.0",
-    txCount: 0,
-    expCount: 0
-  }));
+  for (const b of batches) {
+    const existing = state.publishedHistory.find(h => String(h.id) === String(b.id));
+    if (existing && existing.transactions && existing.transactions.length) continue;
+
+    const { data: txs } = await sb
+      .from('transactions')
+      .select('*')
+      .eq('assignment_id', b.id)
+      .order('created_at', { ascending: true });
+
+    const { data: exps } = await sb
+      .from('expenses')
+      .select('*')
+      .eq('assignment_id', b.id)
+      .order('created_at', { ascending: true });
+
+    const mappedTxs = (txs || []).map(t => ({
+      id: t.id,
+      client: t.client_name,
+      quality: t.quality,
+      tons: Number(t.tons_sold),
+      channel: normalizeMethodLabel(t.channel),
+      txId: t.tx_id,
+      time: new Date(t.created_at).toLocaleString('en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      paid: Number(t.paid_rwf),
+      credit: Number(t.credit_rwf),
+      proofUrl: t.proof_url,
+      proof: t.proof_url ? `<a href="${t.proof_url}" target="_blank" rel="noopener">View</a>` : "None"
+    }));
+
+    const mappedExps = (exps || []).map(x => ({
+      id: x.id,
+      desc: x.description,
+      amount: Number(x.amount_rwf),
+      time: x.created_at ? x.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+      proofUrl: x.proof_url,
+      proof: x.proof_url ? `<a href="${x.proof_url}" target="_blank" rel="noopener">View</a>` : "None"
+    }));
+
+    const snap = buildReportSnapshot({
+      id: b.id,
+      date: b.created_at ? b.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+      worker: b.worker_name,
+      product: b.product_name,
+      status: b.status,
+      assignedTons: Number(b.tons_assigned) || 0,
+      pricePerTon: Number(b.price_per_ton) || 0,
+      transactions: mappedTxs,
+      expenses: mappedExps
+    });
+    recordPublishedSnapshot(snap);
+  }
 }
 
 async function loadLatestFromCloud(onLoaded) {
@@ -425,6 +486,12 @@ async function loadLatestFromCloud(onLoaded) {
     .maybeSingle();
 
   if (error || !latest) {
+    if (typeof onLoaded === 'function') onLoaded();
+    return;
+  }
+
+  // If the latest batch was already published and cleared locally, wait for a new assignment
+  if ((latest.status === 'PUBLISHED' || latest.status === 'VERIFIED') && String(latest.id) === String(state.assignmentId) && state.transactions.length === 0 && state.expenses.length === 0) {
     if (typeof onLoaded === 'function') onLoaded();
     return;
   }
@@ -450,13 +517,13 @@ async function loadLatestFromCloud(onLoaded) {
       client: t.client_name,
       quality: t.quality,
       tons: Number(t.tons_sold),
-      channel: t.channel,
+      channel: normalizeMethodLabel(t.channel),
       txId: t.tx_id,
       time: new Date(t.created_at).toLocaleString('en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
       paid: Number(t.paid_rwf),
       credit: Number(t.credit_rwf),
       proofUrl: t.proof_url,
-      proof: t.proof_url ? `<a href="${t.proof_url}" target="_blank" rel="noopener">View Proof</a>` : "Removed"
+      proof: t.proof_url ? `<a href="${t.proof_url}" target="_blank" rel="noopener">View</a>` : "Removed"
     }));
   }
 
@@ -473,12 +540,8 @@ async function loadLatestFromCloud(onLoaded) {
       amount: Number(x.amount_rwf),
       time: x.created_at ? x.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
       proofUrl: x.proof_url,
-      proof: x.proof_url ? `<a href="${x.proof_url}" target="_blank" rel="noopener">View Receipt</a>` : "Removed"
+      proof: x.proof_url ? `<a href="${x.proof_url}" target="_blank" rel="noopener">View</a>` : "Removed"
     }));
-  }
-
-  if (state.reportStatus === 'PUBLISHED' || state.reportStatus === 'VERIFIED') {
-    recordPublishedSnapshot(buildReportSnapshot());
   }
 
   saveState(onLoaded);
@@ -486,71 +549,69 @@ async function loadLatestFromCloud(onLoaded) {
 
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
-function renderReport() {
+function renderReport(overrideSnapshot) {
   updateConnBadge();
   const repDate = document.getElementById('repDate');
   if (!repDate) return;
 
-  const snap = buildReportSnapshot();
+  const snap = overrideSnapshot || buildReportSnapshot();
+  const isArchivedView = Boolean(overrideSnapshot);
+
   repDate.textContent = snap.date;
   document.getElementById('repWorker').textContent = snap.worker;
 
   const statusEl = document.getElementById('repStatus');
   if (snap.status === 'VERIFIED') {
-    statusEl.textContent = "VERIFIED BY MANAGER";
+    statusEl.textContent = "VERIFIED";
     statusEl.style.color = "var(--accent)";
   } else if (snap.status === 'PUBLISHED') {
-    statusEl.textContent = "PUBLISHED & SENT TO MANAGER";
+    statusEl.textContent = "PUBLISHED";
     statusEl.style.color = "var(--primary)";
   } else {
-    statusEl.textContent = "DRAFT (IN PROGRESS)";
+    statusEl.textContent = "DRAFT";
     statusEl.style.color = "var(--warning)";
   }
 
-  // Introduction, Executive Summary narrative & Conclusion
   const introEl = document.getElementById('reportIntroText');
   if (introEl) {
     introEl.textContent =
-      `This report documents the field sales, payment collections, stock movement, and daily operating expenses for batch "${snap.product}" assigned to ${snap.worker} on ${snap.date} under IHIRWE Trading Co. Ltd (TIN: 107287445). Expected batch revenue at ${fmt(snap.pricePerTon)} RWF/Ton across ${snap.assignedTons.toFixed(2)} Tons is ${fmt(snap.targetSales)} RWF.`;
+      `Report for batch "${snap.product}" handled by ${snap.worker} on ${snap.date} (IHIRWE Trading Co. Ltd, TIN: 107287445). Assigned stock: ${snap.assignedTons.toFixed(2)} Tons at ${fmt(snap.pricePerTon)} RWF/Ton.`;
   }
 
   const execNoteEl = document.getElementById('reportExecNarrative');
   if (execNoteEl) {
     execNoteEl.textContent =
-      `Out of ${snap.assignedTons.toFixed(2)} Tons assigned, ${snap.tonsSold.toFixed(2)} Tons have been sold with ${snap.remTons.toFixed(2)} Tons remaining. Total funds collected equal ${fmt(snap.fundsCollected)} RWF (Cash: ${fmt(snap.cashTotal)} RWF, MTN MoMo: ${fmt(snap.momoTotal)} RWF, I&M Bank: ${fmt(snap.bankTotal)} RWF${snap.otherDigitalTotal ? `, Other Digital/Agent: ${fmt(snap.otherDigitalTotal)} RWF` : ''}), open credit equals ${fmt(snap.creditTotal)} RWF, and operating expenses equal ${fmt(snap.expTotal)} RWF (${snap.pct}% of target).`;
+      `Sold: ${snap.tonsSold.toFixed(2)} Tons (Remaining: ${snap.remTons.toFixed(2)} Tons). Revenue before minus expenses: ${fmt(snap.revenueBeforeExpenses)} RWF; expenses: ${fmt(snap.expTotal)} RWF; revenue after minus expenses: ${fmt(snap.revenueAfterExpenses)} RWF.`;
   }
 
   const conclEl = document.getElementById('reportConclusionText');
   const conclWorkerEl = document.getElementById('conclusionWorkerName');
   if (conclEl) {
     conclEl.textContent =
-      `Total accounted value stands at ${fmt(snap.totalAccounted)} RWF with a variance of ${fmt(snap.variance)} RWF against the ${fmt(snap.targetSales)} RWF batch target across ${snap.txCount} sales entries and ${snap.expCount} expense entries. Current report status is ${snap.status}.`;
+      `Summary across ${snap.txCount} customer sales and ${snap.expCount} expenses: Revenue before minus expenses is ${fmt(snap.revenueBeforeExpenses)} RWF and revenue after minus expenses is ${fmt(snap.revenueAfterExpenses)} RWF.`;
   }
   if (conclWorkerEl) {
     conclWorkerEl.textContent = snap.worker;
   }
 
   const share = v => snap.targetSales > 0 ? ((v / snap.targetSales) * 100).toFixed(1) + "%" : "0.0%";
+  const methodRows = Object.entries(snap.usedMethods)
+    .map(([method, amt]) => `<tr><td>${method}</td><td class="num">${fmt(amt)}</td><td class="num">${share(amt)}</td></tr>`)
+    .join('');
+
   document.getElementById('execSummaryBody').innerHTML = `
-    <tr><td>Cash Received at Hand</td><td class="num">${fmt(snap.cashTotal)}</td><td class="num">${share(snap.cashTotal)}</td><td>Physical cash handed over</td></tr>
-    <tr><td>MTN MoMo Collections</td><td class="num">${fmt(snap.momoTotal)}</td><td class="num">${share(snap.momoTotal)}</td><td>Verified MTN MoMo payments</td></tr>
-    <tr><td>I&M Bank Transfers</td><td class="num">${fmt(snap.bankTotal)}</td><td class="num">${share(snap.bankTotal)}</td><td>Direct I&M Bank payments</td></tr>
-    ${snap.otherDigitalTotal ? `<tr><td>Agent / Other Digital Payments</td><td class="num">${fmt(snap.otherDigitalTotal)}</td><td class="num">${share(snap.otherDigitalTotal)}</td><td>Agent deposits / other channels</td></tr>` : ''}
-    <tr class="total-row"><td>Subtotal: Actual Cash & Digital Funds Collected</td><td class="num">${fmt(snap.fundsCollected)}</td><td class="num">${share(snap.fundsCollected)}</td><td>Verified funds received</td></tr>
-    <tr><td>Customer Credit Owed (Open Receivables)</td><td class="num">${fmt(snap.creditTotal)}</td><td class="num">${share(snap.creditTotal)}</td><td>Approved credit balances</td></tr>
-    <tr><td>Operating Expenses Paid from Daily Sales</td><td class="num">${fmt(snap.expTotal)}</td><td class="num">${share(snap.expTotal)}</td><td>Daily cash operating expenditure</td></tr>
-    <tr class="total-row"><td>TOTAL SALES VALUE ACCOUNTED FOR</td><td class="num">${fmt(snap.totalAccounted)}</td><td class="num">${snap.pct}%</td><td>Paid + Credit + Expenses</td></tr>
-    <tr><td>Intended Daily Sales Target (${snap.assignedTons} Tons)</td><td class="num">${fmt(snap.targetSales)}</td><td class="num">100.0%</td><td>Baseline expected sales value</td></tr>
-    <tr style="color:${snap.variance < 0 ? 'var(--danger)' : 'var(--accent)'}; font-weight:700;">
-      <td>Remaining Unexplained Variance / Shortfall</td><td class="num">${fmt(snap.variance)}</td><td class="num">${share(snap.variance)}</td><td>Auto-reconciled difference</td>
-    </tr>
+    ${methodRows || `<tr><td>Payments Collected</td><td class="num">0</td><td class="num">0.0%</td></tr>`}
+    <tr><td>Customer Credit</td><td class="num">${fmt(snap.creditTotal)}</td><td class="num">${share(snap.creditTotal)}</td></tr>
+    <tr><td>Revenue Before Minus Expenses</td><td class="num">${fmt(snap.revenueBeforeExpenses)}</td><td class="num">${snap.pctBeforeExp}%</td></tr>
+    <tr><td>Expenses</td><td class="num">${fmt(snap.expTotal)}</td><td class="num">${share(snap.expTotal)}</td></tr>
+    <tr class="total-row"><td>Revenue After Minus Expenses</td><td class="num">${fmt(snap.revenueAfterExpenses)}</td><td class="num">${snap.pctAfterExp}%</td></tr>
   `;
 
   let regHtml = "";
-  const canEditDraft = !isReportLocked();
+  const canEditDraft = !isReportLocked() && !isArchivedView;
 
-  state.transactions.forEach((t, idx) => {
-    const qtyLabel = t.unitLabel ? `${t.quality} (${t.unitLabel} / ${Number(t.tons).toFixed(3)} T)` : `${t.quality} (${t.tons} T)`;
+  snap.transactions.forEach((t, idx) => {
+    const qtyLabel = t.unitLabel ? `${t.quality} (${t.unitLabel})` : `${t.quality} (${t.tons} T)`;
     const actions = canEditDraft
       ? ` <button type="button" onclick="replaceSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
         (t.proofUrl ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
@@ -561,45 +622,24 @@ function renderReport() {
       <td>${idx + 1}</td>
       <td><strong>${t.client}</strong></td>
       <td>${qtyLabel}</td>
-      <td>${t.channel}</td>
+      <td>${normalizeMethodLabel(t.channel)}</td>
       <td><code>${t.txId}</code></td>
-      <td>${t.time}</td>
       <td class="num">${fmt(t.paid)}</td>
       <td class="num">${fmt(t.credit)}</td>
       <td>📎 ${t.proof}${actions}</td>
     </tr>`;
   });
 
-  state.expenses.forEach((x, idx) => {
-    const expActions = canEditDraft
-      ? ` <button type="button" onclick="replaceExpenseProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
-        (x.proofUrl ? ` <button type="button" onclick="deleteExpenseProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
-        ` <button type="button" onclick="deleteExpenseRow(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;color:#b91c1c;cursor:pointer;">Delete</button>`
-      : "";
-
-    regHtml += `<tr>
-      <td>${state.transactions.length + idx + 1}</td>
-      <td><em>${x.desc}</em></td>
-      <td>Expense</td>
-      <td>Cash Expense Outflow</td>
-      <td>Expense Voucher</td>
-      <td>${x.time}</td>
-      <td class="num">0</td>
-      <td class="num">${fmt(x.amount)}</td>
-      <td>📎 ${x.proof}${expActions}</td>
-    </tr>`;
-  });
-
   regHtml += `<tr class="total-row">
-    <td colspan="6">GRAND TOTAL ACCOUNTED FOR (PAID + CREDIT + EXPENSES)</td>
-    <td class="num">${fmt(snap.fundsCollected)}</td>
-    <td class="num">${fmt(snap.creditTotal + snap.expTotal)}</td>
-    <td><strong>${fmt(snap.totalAccounted)} RWF</strong></td>
+    <td colspan="5">TOTAL CUSTOMER TRANSACTIONS</td>
+    <td class="num">${fmt(snap.totalPaid)}</td>
+    <td class="num">${fmt(snap.creditTotal)}</td>
+    <td></td>
   </tr>`;
   document.getElementById('registerBody').innerHTML = regHtml;
 
   const clientMap = {};
-  state.transactions.forEach(t => {
+  snap.transactions.forEach(t => {
     if (!clientMap[t.client]) clientMap[t.client] = { txs: [], paid: 0, credit: 0 };
     clientMap[t.client].txs.push(`${t.txId} (${fmt(t.paid)})`);
     clientMap[t.client].paid += t.paid;
@@ -618,7 +658,7 @@ function renderReport() {
       </tr>`;
     }
   });
-  document.getElementById('multiClientBody').innerHTML = multiHtml || `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Multi-payment & credit customers will auto-group here.</td></tr>`;
+  document.getElementById('multiClientBody').innerHTML = multiHtml || `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No multi-payment or credit customers.</td></tr>`;
 }
 
 window.addEventListener('online', () => {
