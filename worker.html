@@ -33,8 +33,11 @@
       <h2 data-i18n="workerBannerTitle">WORKER PORTAL — FIELD SALES & RECONCILIATION</h2>
       <p data-i18n="workerBannerDesc">Log customer sales, attach or remove draft payment proofs, record daily expenses, and publish your report.</p>
     </div>
-    <div class="batch-chip">
-      <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Grade A Maize — 1,589,945 RWF/T</span>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <div class="batch-chip">
+        <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Grade A Maize — 1,589,945 RWF/T</span>
+      </div>
+      <button type="button" class="btn" onclick="loadLatestFromCloud(renderWorkerBatchHeader)">🔄 Sync Batch</button>
     </div>
   </div>
 
@@ -77,11 +80,11 @@
         </div>
         <div class="form-group">
           <label data-i18n="qtyTons">Quantity Sold (Tons) *</label>
-          <input type="number" id="cTons" step="0.001" placeholder="e.g. 1.0" required />
+          <input type="number" id="cTons" step="0.001" placeholder="e.g. 1.0" oninput="updateSaleCalcPreview()" required />
         </div>
         <div class="form-group">
           <label data-i18n="channel">Payment Channel *</label>
-          <select id="cChannel">
+          <select id="cChannel" onchange="handleChannelChange()">
             <option value="MoMo / I&M Bank">MTN MoMo / I&M Bank</option>
             <option value="Cash at Hand">Cash at Hand</option>
             <option value="I&M Agent Deposit">I&M Agent Deposit</option>
@@ -94,7 +97,7 @@
         </div>
         <div class="form-group">
           <label data-i18n="paidRwf">Amount Paid (RWF) *</label>
-          <input type="number" id="cPaid" placeholder="0" required />
+          <input type="number" id="cPaid" placeholder="0" oninput="updateSaleCalcPreview()" required />
         </div>
         <div class="form-group">
           <label data-i18n="creditRwf">Credit Owed (RWF)</label>
@@ -105,8 +108,12 @@
           <input type="file" id="cProof" accept="image/*,.pdf" />
         </div>
       </div>
-      <div style="margin-top:14px; display:flex; gap:10px;">
+      <div id="saleCalcHint" style="margin-top:10px; font-size:0.84rem; color:var(--muted);">
+        Expected Sale Value: <strong>0 RWF</strong> | Remaining Balance: <strong>0 RWF</strong>
+      </div>
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
         <button type="submit" class="btn" data-i18n="addSaleBtn">+ Add Customer Transaction</button>
+        <button type="button" class="btn" style="background:#475569;" onclick="fillRemainingAsCredit()">Auto-Fill Remaining as Credit</button>
       </div>
     </form>
   </div>
