@@ -1,5 +1,11 @@
 const i18n = {
   en: {
+    loginTitle: "System Sign In",
+    loginSubtitle: "Select your portal role and enter your access PIN to continue.",
+    roleLabel: "Portal Role",
+    pinLabel: "Access PIN",
+    loginBtn: "Sign In to Portal",
+    logoutBtn: "Sign Out",
     workerView: "Worker Portal",
     managerView: "Manager Portal",
     assignedStock: "Assigned Stock",
@@ -31,6 +37,12 @@ const i18n = {
     printBtn: "🖨️ Export / Print Official PDF"
   },
   rw: {
+    loginTitle: "Injira muri Sisitemu",
+    loginSubtitle: "Hitamo uruhare rwawe maze wandike PIN yo gukomeza.",
+    roleLabel: "Urubuga Winjiramo",
+    pinLabel: "Kode / PIN",
+    loginBtn: "Injira",
+    logoutBtn: "Sohoka",
     workerView: "Ibiro by'Umukozi",
     managerView: "Ibiro by'Umuyobozi",
     assignedStock: "Ibicuruzwa Wahawe",
@@ -62,6 +74,12 @@ const i18n = {
     printBtn: "🖨️ Bika Raporo nka PDF"
   },
   fr: {
+    loginTitle: "Connexion au Système",
+    loginSubtitle: "Choisissez votre portail et saisissez votre code PIN pour continuer.",
+    roleLabel: "Rôle du Portail",
+    pinLabel: "Code PIN",
+    loginBtn: "Se Connecter",
+    logoutBtn: "Déconnexion",
     workerView: "Espace Employé",
     managerView: "Espace Directeur",
     assignedStock: "Stock Assigné",
