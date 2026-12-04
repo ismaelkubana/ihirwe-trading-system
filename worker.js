@@ -11,6 +11,33 @@ function renderWorkerBatchHeader() {
   if (!el) return;
   el.textContent = `${state.assignment.product} — ${fmt(state.assignment.pricePerTon)} RWF/T`;
   document.getElementById('btnPublish').classList.toggle('hidden', isReportLocked());
+  updateSaleCalcPreview();
+}
+
+function handleChannelChange() {
+  const channel = document.getElementById('cChannel').value;
+  const txInput = document.getElementById('cTxId');
+  if (channel === "Cash at Hand" && !txInput.value.trim()) {
+    txInput.value = "Physical Cash";
+  }
+}
+
+function updateSaleCalcPreview() {
+  const hint = document.getElementById('saleCalcHint');
+  if (!hint) return;
+  const tons = parseFloat(document.getElementById('cTons').value) || 0;
+  const paid = parseFloat(document.getElementById('cPaid').value) || 0;
+  const expected = Math.round(tons * state.assignment.pricePerTon);
+  const balance = Math.max(0, expected - paid);
+  hint.innerHTML = `Expected Sale Value: <strong>${fmt(expected)} RWF</strong> | Remaining Balance: <strong>${fmt(balance)} RWF</strong>`;
+}
+
+function fillRemainingAsCredit() {
+  const tons = parseFloat(document.getElementById('cTons').value) || 0;
+  const paid = parseFloat(document.getElementById('cPaid').value) || 0;
+  const expected = Math.round(tons * state.assignment.pricePerTon);
+  const balance = Math.max(0, expected - paid);
+  document.getElementById('cCredit').value = balance;
 }
 
 async function addSale(e) {
@@ -18,6 +45,17 @@ async function addSale(e) {
   if (isReportLocked()) {
     alert("Report is already published/verified. Ask the manager to reopen draft status first.");
     return;
+  }
+
+  const tonsSoldNow = parseFloat(document.getElementById('cTons').value) || 0;
+  const alreadySold = state.transactions.reduce((s, t) => s + t.tons, 0);
+  const remainingTons = state.assignment.tons - alreadySold;
+
+  if (tonsSoldNow > remainingTons + 0.0001) {
+    const proceed = confirm(
+      `⚠️ Quantity (${tonsSoldNow.toFixed(3)} T) exceeds remaining batch stock (${Math.max(0, remainingTons).toFixed(3)} T). Record anyway?`
+    );
+    if (!proceed) return;
   }
 
   const txId = document.getElementById('cTxId').value.trim();
@@ -37,7 +75,7 @@ async function addSale(e) {
     id: null,
     client: document.getElementById('cName').value.trim(),
     quality: document.getElementById('cQuality').value.trim(),
-    tons: parseFloat(document.getElementById('cTons').value) || 0,
+    tons: tonsSoldNow,
     channel: document.getElementById('cChannel').value,
     txId: txId,
     time: new Date().toLocaleString('en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
@@ -73,6 +111,7 @@ async function addSale(e) {
   }
 
   e.target.reset();
+  updateSaleCalcPreview();
   saveState(renderWorkerBatchHeader);
 }
 
