@@ -42,12 +42,22 @@
   </div>
 
   <!-- WORKER NAVIGATION TABS -->
-  <div class="worker-tabs no-print" role="tablist">
-    <button type="button" class="tab-btn active" id="tabBtnStock" onclick="switchWorkerTab('stock')">📦 Stock</button>
-    <button type="button" class="tab-btn" id="tabBtnRevenue" onclick="switchWorkerTab('revenue')">💰 Amount / Revenue</button>
-    <button type="button" class="tab-btn" id="tabBtnSelling" onclick="switchWorkerTab('selling')">🛒 Selling</button>
-    <button type="button" class="tab-btn" id="tabBtnExpenses" onclick="switchWorkerTab('expenses')">🧾 Expenses</button>
-    <button type="button" class="tab-btn" id="tabBtnReport" onclick="switchWorkerTab('report')">📄 Report</button>
+  <div class="worker-tabs no-print" role="tablist" aria-label="Worker Portal Sections">
+    <button type="button" class="tab-btn active" id="tabBtnStock" role="tab" aria-selected="true" onclick="switchWorkerTab('stock')">
+      <span>📦</span><span class="tab-label">Stock</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnRevenue" role="tab" aria-selected="false" onclick="switchWorkerTab('revenue')">
+      <span>💰</span><span class="tab-label">Revenue & Amount</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnSelling" role="tab" aria-selected="false" onclick="switchWorkerTab('selling')">
+      <span>🛒</span><span class="tab-label">Selling</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnExpenses" role="tab" aria-selected="false" onclick="switchWorkerTab('expenses')">
+      <span>🧾</span><span class="tab-label">Expenses</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnReport" role="tab" aria-selected="false" onclick="switchWorkerTab('report')">
+      <span>📄</span><span class="tab-label">Report</span>
+    </button>
   </div>
 
   <!-- TAB 1: STOCK -->
@@ -283,7 +293,7 @@
         </div>
       </div>
 
-      <!-- Hidden/synced KPI elements kept so shared.js renderReport() stays 100% compatible -->
+      <!-- Hidden KPI elements kept so shared.js renderReport() stays compatible -->
       <div class="hidden">
         <span id="kpiAssigned"></span><span id="kpiPriceInfo"></span>
         <span id="kpiRemaining"></span><span id="kpiSoldInfo"></span>
