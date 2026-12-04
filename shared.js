@@ -120,6 +120,82 @@ async function uploadProofFile(file) {
   return pub ? pub.publicUrl : null;
 }
 
+function pickReplacementFile(onPicked) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*,.pdf';
+  input.onchange = () => {
+    if (input.files && input.files[0]) onPicked(input.files[0]);
+  };
+  input.click();
+}
+
+async function replaceSaleProof(index) {
+  if (isReportLocked()) {
+    alert("Report is locked. Ask the manager to reopen draft status before replacing proof.");
+    return;
+  }
+  const tx = state.transactions[index];
+  if (!tx) return;
+
+  pickReplacementFile(async (file) => {
+    if (state.offline || !sb) {
+      alert("Reconnect to the internet to upload a replacement proof file.");
+      return;
+    }
+    const newUrl = await uploadProofFile(file);
+    if (!newUrl) {
+      alert("Upload failed. Please check your connection and try again.");
+      return;
+    }
+
+    const oldPath = extractProofPath(tx.proofUrl);
+    if (oldPath) {
+      await sb.storage.from('proofs').remove([oldPath]);
+    }
+    if (tx.id) {
+      await sb.from('transactions').update({ proof_url: newUrl }).eq('id', tx.id);
+    }
+
+    tx.proofUrl = newUrl;
+    tx.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Proof</a>`;
+    saveState();
+  });
+}
+
+async function replaceExpenseProof(index) {
+  if (isReportLocked()) {
+    alert("Report is locked. Ask the manager to reopen draft status before replacing proof.");
+    return;
+  }
+  const exp = state.expenses[index];
+  if (!exp) return;
+
+  pickReplacementFile(async (file) => {
+    if (state.offline || !sb) {
+      alert("Reconnect to the internet to upload a replacement receipt.");
+      return;
+    }
+    const newUrl = await uploadProofFile(file);
+    if (!newUrl) {
+      alert("Upload failed. Please check your connection and try again.");
+      return;
+    }
+
+    const oldPath = extractProofPath(exp.proofUrl);
+    if (oldPath) {
+      await sb.storage.from('proofs').remove([oldPath]);
+    }
+    if (exp.id) {
+      await sb.from('expenses').update({ proof_url: newUrl }).eq('id', exp.id);
+    }
+
+    exp.proofUrl = newUrl;
+    exp.proof = `<a href="${newUrl}" target="_blank" rel="noopener">View Receipt</a>`;
+    saveState();
+  });
+}
+
 async function deleteSaleProof(index) {
   if (isReportLocked()) {
     alert("Report is locked. Ask the manager to reopen draft status before removing proof.");
@@ -159,6 +235,48 @@ async function deleteExpenseProof(index) {
 
   exp.proofUrl = null;
   exp.proof = "Removed";
+  saveState();
+}
+
+async function deleteSaleRow(index) {
+  if (isReportLocked()) {
+    alert("Report is locked. Ask the manager to reopen draft status first.");
+    return;
+  }
+  const tx = state.transactions[index];
+  if (!tx) return;
+  if (!confirm(`Delete transaction for ${tx.client} (${tx.txId})?`)) return;
+
+  const filePath = extractProofPath(tx.proofUrl);
+  if (filePath && !state.offline && sb) {
+    await sb.storage.from('proofs').remove([filePath]);
+  }
+  if (tx.id && !state.offline && sb) {
+    await sb.from('transactions').delete().eq('id', tx.id);
+  }
+
+  state.transactions.splice(index, 1);
+  saveState();
+}
+
+async function deleteExpenseRow(index) {
+  if (isReportLocked()) {
+    alert("Report is locked. Ask the manager to reopen draft status first.");
+    return;
+  }
+  const exp = state.expenses[index];
+  if (!exp) return;
+  if (!confirm(`Delete expense "${exp.desc}" (${fmt(exp.amount)} RWF)?`)) return;
+
+  const filePath = extractProofPath(exp.proofUrl);
+  if (filePath && !state.offline && sb) {
+    await sb.storage.from('proofs').remove([filePath]);
+  }
+  if (exp.id && !state.offline && sb) {
+    await sb.from('expenses').delete().eq('id', exp.id);
+  }
+
+  state.expenses.splice(index, 1);
   saveState();
 }
 
@@ -332,11 +450,13 @@ function renderReport() {
   `;
 
   let regHtml = "";
-  const canRemoveProof = !isReportLocked();
+  const canEditDraft = !isReportLocked();
 
   state.transactions.forEach((t, idx) => {
-    const removeBtn = (canRemoveProof && t.proofUrl)
-      ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:6px;padding:2px 6px;font-size:0.75rem;cursor:pointer;">Remove</button>`
+    const actions = canEditDraft
+      ? ` <button type="button" onclick="replaceSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
+        (t.proofUrl ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
+        ` <button type="button" onclick="deleteSaleRow(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;color:#b91c1c;cursor:pointer;">Delete</button>`
       : "";
 
     regHtml += `<tr>
@@ -348,13 +468,15 @@ function renderReport() {
       <td>${t.time}</td>
       <td class="num">${fmt(t.paid)}</td>
       <td class="num">${fmt(t.credit)}</td>
-      <td>📎 ${t.proof}${removeBtn}</td>
+      <td>📎 ${t.proof}${actions}</td>
     </tr>`;
   });
 
   state.expenses.forEach((x, idx) => {
-    const expRemoveBtn = (canRemoveProof && x.proofUrl)
-      ? ` <button type="button" onclick="deleteExpenseProof(${idx})" style="margin-left:6px;padding:2px 6px;font-size:0.75rem;cursor:pointer;">Remove</button>`
+    const expActions = canEditDraft
+      ? ` <button type="button" onclick="replaceExpenseProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
+        (x.proofUrl ? ` <button type="button" onclick="deleteExpenseProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
+        ` <button type="button" onclick="deleteExpenseRow(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;color:#b91c1c;cursor:pointer;">Delete</button>`
       : "";
 
     regHtml += `<tr>
@@ -366,7 +488,7 @@ function renderReport() {
       <td>${x.time}</td>
       <td class="num">0</td>
       <td class="num">${fmt(x.amount)}</td>
-      <td>📎 ${x.proof}${expRemoveBtn}</td>
+      <td>📎 ${x.proof}${expActions}</td>
     </tr>`;
   });
 
