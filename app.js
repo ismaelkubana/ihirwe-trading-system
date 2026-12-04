@@ -4,6 +4,11 @@ const sb = (window.supabase && SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
   : null;
 
+const PORTAL_PINS = {
+  worker: "1111",
+  manager: "2222"
+};
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW:', err));
@@ -11,6 +16,8 @@ if ('serviceWorker' in navigator) {
 }
 
 let state = JSON.parse(localStorage.getItem('ihirwe_state')) || {
+  loggedInRole: null,
+  activePortal: 'worker',
   offline: !navigator.onLine,
   published: false,
   assignmentId: null,
@@ -32,11 +39,56 @@ function changeLang(lang) {
   });
 }
 
+function applyAuthAndPortalUI() {
+  const isLoggedIn = Boolean(state.loggedInRole);
+  document.getElementById('loginScreen').classList.toggle('hidden', isLoggedIn);
+  document.getElementById('appShell').classList.toggle('hidden', !isLoggedIn);
+  document.getElementById('portalControls').classList.toggle('hidden', !isLoggedIn);
+
+  if (!isLoggedIn) return;
+
+  const isManager = state.loggedInRole === 'manager';
+  document.getElementById('btnManager').classList.toggle('hidden', !isManager);
+  document.getElementById('btnWorker').classList.toggle('hidden', isManager);
+
+  const portal = isManager ? (state.activePortal || 'manager') : 'worker';
+  state.activePortal = portal;
+
+  document.getElementById('workerSection').classList.toggle('hidden', portal !== 'worker');
+  document.getElementById('managerSection').classList.toggle('hidden', portal !== 'manager');
+  document.getElementById('btnWorker').classList.toggle('active', portal === 'worker');
+  document.getElementById('btnManager').classList.toggle('active', portal === 'manager');
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const role = document.getElementById('loginRole').value;
+  const pin = document.getElementById('loginPin').value.trim();
+
+  if (pin !== PORTAL_PINS[role]) {
+    alert("Invalid PIN for the selected portal.");
+    return;
+  }
+
+  state.loggedInRole = role;
+  state.activePortal = role;
+  document.getElementById('loginForm').reset();
+  saveState();
+  if (role === 'manager') loadLatestFromCloud();
+}
+
+function logoutUser() {
+  state.loggedInRole = null;
+  saveState();
+}
+
 function switchRole(role) {
-  document.getElementById('workerSection').classList.toggle('hidden', role !== 'worker');
-  document.getElementById('managerSection').classList.toggle('hidden', role !== 'manager');
-  document.getElementById('btnWorker').classList.toggle('active', role === 'worker');
-  document.getElementById('btnManager').classList.toggle('active', role === 'manager');
+  if (role === 'manager' && state.loggedInRole !== 'manager') {
+    alert("Manager Portal requires Manager sign-in.");
+    return;
+  }
+  state.activePortal = role;
+  saveState();
   if (role === 'manager') loadLatestFromCloud();
 }
 
@@ -375,6 +427,7 @@ async function loadLatestFromCloud() {
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
 function renderAll() {
+  applyAuthAndPortalUI();
   updateConnBadge();
   document.getElementById('repDate').textContent = new Date().toISOString().split('T')[0];
   document.getElementById('repWorker').textContent = state.assignment.worker;
