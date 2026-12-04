@@ -1,4 +1,5 @@
 let activeWorkerTab = 'stock';
+let viewingHistoryIndex = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!requireRole('worker')) return;
@@ -14,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function switchWorkerTab(tabName) {
   activeWorkerTab = tabName;
-  const tabs = ['stock', 'revenue', 'selling', 'expenses', 'report', 'history'];
+  const tabs = ['stock', 'selling', 'expenses', 'revenue', 'transactions', 'report', 'history'];
 
   tabs.forEach(t => {
     const cap = t.charAt(0).toUpperCase() + t.slice(1);
@@ -29,6 +30,16 @@ function switchWorkerTab(tabName) {
     }
   });
 
+  if (tabName === 'report') {
+    viewingHistoryIndex = null;
+    const viewer = document.getElementById('historyViewerCard');
+    if (viewer) viewer.classList.add('hidden');
+    const sheet = document.getElementById('officialReport');
+    if (sheet && sheet.parentElement !== document.getElementById('tabReport')) {
+      document.getElementById('tabReport').appendChild(sheet);
+    }
+  }
+
   if (!state.offline && sb) {
     loadLatestFromCloud(() => {
       renderWorkerBatchHeader();
@@ -42,13 +53,21 @@ function switchWorkerTab(tabName) {
 function renderWorkerBatchHeader() {
   const el = document.getElementById('workerBatchSummary');
   if (!el) return;
-  el.textContent = `${state.assignment.product} — ${fmt(state.assignment.pricePerTon)} RWF/T`;
-  document.getElementById('btnPublish').classList.toggle('hidden', isReportLocked());
+  const hasActiveWork = !isReportLocked() && (state.transactions.length > 0 || state.expenses.length > 0 || state.assignmentId);
+  el.textContent = hasActiveWork
+    ? `${state.assignment.product} — ${fmt(state.assignment.pricePerTon)} RWF/T`
+    : "Waiting for Manager Assignment";
+  const pubBtn = document.getElementById('btnPublish');
+  if (pubBtn) pubBtn.classList.toggle('hidden', isReportLocked());
   updateSaleCalcPreview();
 }
 
 function renderAllWorkerTabs() {
-  renderReport();
+  if (viewingHistoryIndex !== null && state.publishedHistory[viewingHistoryIndex]) {
+    renderReport(buildReportSnapshot(state.publishedHistory[viewingHistoryIndex]));
+  } else {
+    renderReport();
+  }
 
   const snap = buildReportSnapshot();
   const soldPct = snap.assignedTons > 0 ? ((snap.tonsSold / snap.assignedTons) * 100).toFixed(1) : "0.0";
@@ -69,57 +88,13 @@ function renderAllWorkerTabs() {
       <td class="num">${snap.assignedTons.toFixed(2)} T</td>
       <td class="num">${snap.tonsSold.toFixed(2)} T</td>
       <td class="num"><strong>${snap.remTons.toFixed(2)} T</strong></td>
-      <td>${snap.remTons <= 0 ? "Batch Depleted" : "Active Stock"}</td>
+      <td>${isReportLocked() ? "Awaiting Next Assignment" : (snap.remTons <= 0 ? "Batch Depleted" : "Active")}</td>
     </tr>
   `;
 
-  // 2. Revenue Tab
-  document.getElementById('revTargetVal').textContent = fmt(snap.targetSales) + " RWF";
-  document.getElementById('revRateInfo').textContent = "Rate: " + fmt(snap.pricePerTon) + " RWF / Ton";
-  document.getElementById('revCollectedVal').textContent = fmt(snap.fundsCollected) + " RWF";
-  document.getElementById('revCashDigitalInfo').textContent =
-    `Cash: ${fmt(snap.cashTotal)} | MoMo: ${fmt(snap.momoTotal)} | I&M Bank: ${fmt(snap.bankTotal)}`;
-  document.getElementById('revCreditVal').textContent = fmt(snap.creditTotal) + " RWF";
-  document.getElementById('revRealizationVal').textContent = snap.pct + "%";
-  document.getElementById('revVarianceInfo').textContent = "Variance: " + fmt(snap.variance) + " RWF";
-
-  document.getElementById('revenueBreakdownBody').innerHTML = `
-    <tr><td>Cash Received at Hand</td><td class="num">${fmt(snap.cashTotal)}</td><td class="num">${share(snap.cashTotal)}</td><td>Physical cash collected</td></tr>
-    <tr><td>MTN MoMo Received</td><td class="num">${fmt(snap.momoTotal)}</td><td class="num">${share(snap.momoTotal)}</td><td>MTN MoMo payments</td></tr>
-    <tr><td>I&M Bank Received</td><td class="num">${fmt(snap.bankTotal)}</td><td class="num">${share(snap.bankTotal)}</td><td>I&M Bank payments</td></tr>
-    ${snap.otherDigitalTotal ? `<tr><td>Agent / Other Digital</td><td class="num">${fmt(snap.otherDigitalTotal)}</td><td class="num">${share(snap.otherDigitalTotal)}</td><td>Agent / other payments</td></tr>` : ''}
-    <tr><td>Open Customer Credit</td><td class="num">${fmt(snap.creditTotal)}</td><td class="num">${share(snap.creditTotal)}</td><td>Unpaid credit balance</td></tr>
-    <tr><td>Daily Operating Expenses</td><td class="num">${fmt(snap.expTotal)}</td><td class="num">${share(snap.expTotal)}</td><td>Expenses deducted in reconciliation</td></tr>
-    <tr class="total-row"><td>Total Accounted Value</td><td class="num">${fmt(snap.totalAccounted)}</td><td class="num">${snap.pct}%</td><td>Paid + Credit + Expenses</td></tr>
-  `;
-
-  // 3. Selling Tab Log
-  const canEditDraft = !isReportLocked();
-  let sellRows = "";
-  state.transactions.forEach((t, idx) => {
-    const qtyText = t.unitLabel ? `${t.unitLabel} (${Number(t.tons).toFixed(3)} T)` : `${t.tons} T`;
-    const actions = canEditDraft
-      ? ` <button type="button" onclick="replaceSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
-        (t.proofUrl ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
-        ` <button type="button" onclick="deleteSaleRow(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;color:#b91c1c;cursor:pointer;">Delete</button>`
-      : "";
-
-    sellRows += `<tr>
-      <td>${idx + 1}</td>
-      <td><strong>${t.client}</strong></td>
-      <td>${t.quality} — ${qtyText}</td>
-      <td>${t.channel}</td>
-      <td><code>${t.txId}</code></td>
-      <td class="num">${fmt(t.paid)}</td>
-      <td class="num">${fmt(t.credit)}</td>
-      <td>📎 ${t.proof}${actions}</td>
-    </tr>`;
-  });
-  document.getElementById('sellingLogBody').innerHTML =
-    sellRows || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No customer sales logged yet in this batch.</td></tr>`;
-
-  // 4. Expenses Tab Log
+  // 3. Expenses Tab
   document.getElementById('expensesTotalLabel').textContent = fmt(snap.expTotal) + " RWF";
+  const canEditDraft = !isReportLocked();
   let expRows = "";
   state.expenses.forEach((x, idx) => {
     const expActions = canEditDraft
@@ -137,34 +112,106 @@ function renderAllWorkerTabs() {
     </tr>`;
   });
   document.getElementById('expensesLogBody').innerHTML =
-    expRows || `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No daily operating expenses logged yet.</td></tr>`;
+    expRows || `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No expenses recorded.</td></tr>`;
 
-  // 6. Published History Tab
+  // 4. Revenue Tab (Only used payment methods + before & after minus expenses)
+  document.getElementById('revBeforeExpVal').textContent = fmt(snap.revenueBeforeExpenses) + " RWF";
+  document.getElementById('revPaidCreditInfo').textContent = `Paid: ${fmt(snap.totalPaid)} | Credit: ${fmt(snap.creditTotal)}`;
+  document.getElementById('revExpensesVal').textContent = fmt(snap.expTotal) + " RWF";
+  document.getElementById('revAfterExpVal').textContent = fmt(snap.revenueAfterExpenses) + " RWF";
+  document.getElementById('revAfterPctInfo').textContent = `${snap.pctAfterExp}% of target`;
+
+  const usedEntries = Object.entries(snap.usedMethods);
+  let revRows = usedEntries
+    .map(([method, amt]) => `<tr><td>${method}</td><td class="num">${fmt(amt)}</td><td class="num">${share(amt)}</td></tr>`)
+    .join('');
+  if (snap.creditTotal > 0) {
+    revRows += `<tr><td>Credit</td><td class="num">${fmt(snap.creditTotal)}</td><td class="num">${share(snap.creditTotal)}</td></tr>`;
+  }
+  revRows += `
+    <tr class="total-row"><td>Revenue Before Minus Expenses</td><td class="num">${fmt(snap.revenueBeforeExpenses)}</td><td class="num">${snap.pctBeforeExp}%</td></tr>
+    <tr><td>Minus Expenses</td><td class="num">-${fmt(snap.expTotal)}</td><td class="num">${share(snap.expTotal)}</td></tr>
+    <tr class="total-row"><td>Revenue After Minus Expenses</td><td class="num">${fmt(snap.revenueAfterExpenses)}</td><td class="num">${snap.pctAfterExp}%</td></tr>
+  `;
+  document.getElementById('revenueUsedMethodsBody').innerHTML = revRows;
+
+  // 5. All Transactions Tab (Customer transactions only)
+  let txRows = "";
+  state.transactions.forEach((t, idx) => {
+    const qtyText = t.unitLabel ? `${t.unitLabel}` : `${t.tons} T`;
+    const actions = canEditDraft
+      ? ` <button type="button" onclick="replaceSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Replace</button>` +
+        (t.proofUrl ? ` <button type="button" onclick="deleteSaleProof(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;cursor:pointer;">Remove</button>` : "") +
+        ` <button type="button" onclick="deleteSaleRow(${idx})" style="margin-left:4px;padding:2px 6px;font-size:0.72rem;color:#b91c1c;cursor:pointer;">Delete</button>`
+      : "";
+
+    txRows += `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${t.client}</strong></td>
+      <td>${t.quality} (${qtyText})</td>
+      <td>${normalizeMethodLabel(t.channel)}</td>
+      <td><code>${t.txId}</code></td>
+      <td class="num">${fmt(t.paid)}</td>
+      <td class="num">${fmt(t.credit)}</td>
+      <td>📎 ${t.proof}${actions}</td>
+    </tr>`;
+  });
+  document.getElementById('allTransactionsBody').innerHTML =
+    txRows || `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No customer transactions in current batch.</td></tr>`;
+
+  // 7. Report History Tab
   const histBody = document.getElementById('publishedHistoryBody');
   if (histBody) {
     if (!state.publishedHistory.length) {
-      histBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);">No published reports yet. Publish a report to archive it here.</td></tr>`;
+      histBody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);">No published reports yet.</td></tr>`;
     } else {
-      histBody.innerHTML = state.publishedHistory.map(h => `
+      histBody.innerHTML = state.publishedHistory.map((h, idx) => `
         <tr>
           <td>${h.date}</td>
           <td><strong>${h.product}</strong></td>
           <td>${h.worker}</td>
-          <td class="num">${Number(h.tonsSold || 0).toFixed(2)} T</td>
-          <td class="num">${fmt(h.fundsCollected || 0)} RWF</td>
-          <td class="num">${fmt(h.expTotal || 0)} RWF</td>
-          <td><strong>${h.status}</strong></td>
+          <td class="num">${fmt(h.revenueBeforeExpenses || 0)}</td>
+          <td class="num">${fmt(h.expTotal || 0)}</td>
+          <td class="num"><strong>${fmt(h.revenueAfterExpenses || 0)}</strong></td>
+          <td>${h.status}</td>
+          <td><button type="button" class="btn" style="padding:5px 10px;font-size:0.78rem;" onclick="viewHistoryReport(${idx})">View</button></td>
         </tr>
       `).join('');
     }
   }
 }
 
+function viewHistoryReport(index) {
+  const item = state.publishedHistory[index];
+  if (!item) return;
+  viewingHistoryIndex = index;
+
+  const viewerCard = document.getElementById('historyViewerCard');
+  const viewerContainer = document.getElementById('historyViewerContainer');
+  const sheet = document.getElementById('officialReport');
+
+  if (viewerCard && viewerContainer && sheet) {
+    viewerContainer.appendChild(sheet);
+    viewerCard.classList.remove('hidden');
+  }
+  renderReport(buildReportSnapshot(item));
+}
+
+function closeHistoryReportView() {
+  viewingHistoryIndex = null;
+  const viewerCard = document.getElementById('historyViewerCard');
+  const sheet = document.getElementById('officialReport');
+  const tabReport = document.getElementById('tabReport');
+  if (viewerCard) viewerCard.classList.add('hidden');
+  if (sheet && tabReport) tabReport.appendChild(sheet);
+  renderAllWorkerTabs();
+}
+
 function handleChannelChange() {
   const channel = document.getElementById('cChannel').value;
   const txInput = document.getElementById('cTxId');
-  if (channel === "Cash at Hand" && !txInput.value.trim()) {
-    txInput.value = "Physical Cash";
+  if (channel === "Cash" && !txInput.value.trim()) {
+    txInput.value = "Cash";
   }
 }
 
@@ -189,8 +236,8 @@ function updateSaleCalcPreview() {
   const balance = Math.max(0, expected - paid);
 
   hint.innerHTML =
-    `Converted Quantity: <strong>${tons.toFixed(3)} T (${kg.toLocaleString('en-US')} kg)</strong> | ` +
-    `Expected Sale Value: <strong>${fmt(expected)} RWF</strong> | ` +
+    `Converted: <strong>${tons.toFixed(3)} T (${kg.toLocaleString('en-US')} kg)</strong> | ` +
+    `Expected Value: <strong>${fmt(expected)} RWF</strong> | ` +
     `Remaining Balance: <strong>${fmt(balance)} RWF</strong>`;
 }
 
@@ -207,7 +254,7 @@ function fillRemainingAsCredit() {
 async function addSale(e) {
   e.preventDefault();
   if (isReportLocked()) {
-    alert("Report is already published/verified. Ask the manager to reopen draft status first.");
+    alert("Report already published. Waiting for a new assignment from the manager.");
     return;
   }
 
@@ -221,14 +268,14 @@ async function addSale(e) {
 
   if (tonsSoldNow > remainingTons + 0.0001) {
     const proceed = confirm(
-      `⚠️ Quantity (${tonsSoldNow.toFixed(3)} T / ${unitLabel}) exceeds remaining batch stock (${Math.max(0, remainingTons).toFixed(3)} T). Record anyway?`
+      `Quantity (${tonsSoldNow.toFixed(3)} T / ${unitLabel}) exceeds remaining stock (${Math.max(0, remainingTons).toFixed(3)} T). Record anyway?`
     );
     if (!proceed) return;
   }
 
   const txId = document.getElementById('cTxId').value.trim();
-  if (txId.toLowerCase() !== "physical cash" && state.transactions.some(t => t.txId === txId)) {
-    alert("⚠️ Duplicate Transaction ID detected (" + txId + ")! Entry blocked per audit policy.");
+  if (txId.toLowerCase() !== "cash" && txId.toLowerCase() !== "physical cash" && state.transactions.some(t => t.txId === txId)) {
+    alert("Duplicate Transaction ID detected (" + txId + ").");
     return;
   }
 
@@ -236,8 +283,10 @@ async function addSale(e) {
   const file = fileInput.files[0];
   const proofUrl = await uploadProofFile(file);
   const proofDisplay = proofUrl
-    ? `<a href="${proofUrl}" target="_blank" rel="noopener">View Proof</a>`
-    : (file ? file.name : "Attached_Proof.jpg");
+    ? `<a href="${proofUrl}" target="_blank" rel="noopener">View</a>`
+    : (file ? file.name : "None");
+
+  const method = normalizeMethodLabel(document.getElementById('cChannel').value);
 
   const txRecord = {
     id: null,
@@ -246,7 +295,7 @@ async function addSale(e) {
     tons: tonsSoldNow,
     unit: unit,
     unitLabel: unitLabel,
-    channel: document.getElementById('cChannel').value,
+    channel: method,
     txId: txId,
     time: new Date().toLocaleString('en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
     paid: parseFloat(document.getElementById('cPaid').value) || 0,
@@ -291,7 +340,7 @@ async function addSale(e) {
 async function addExpense(e) {
   e.preventDefault();
   if (isReportLocked()) {
-    alert("Report is already published/verified. Ask the manager to reopen draft status first.");
+    alert("Report already published. Waiting for a new assignment from the manager.");
     return;
   }
 
@@ -299,8 +348,8 @@ async function addExpense(e) {
   const file = fileInput.files[0];
   const proofUrl = await uploadProofFile(file);
   const proofDisplay = proofUrl
-    ? `<a href="${proofUrl}" target="_blank" rel="noopener">View Receipt</a>`
-    : (file ? file.name : "Voucher.jpg");
+    ? `<a href="${proofUrl}" target="_blank" rel="noopener">View</a>`
+    : (file ? file.name : "None");
 
   const expRecord = {
     id: null,
@@ -339,16 +388,35 @@ async function addExpense(e) {
 }
 
 async function publishReport() {
-  state.reportStatus = 'PUBLISHED';
+  const snap = buildReportSnapshot({
+    id: state.assignmentId || `published-${Date.now()}`,
+    date: new Date().toISOString().split('T')[0],
+    worker: state.assignment.worker,
+    product: state.assignment.product,
+    status: 'PUBLISHED',
+    assignedTons: Number(state.assignment.tons) || 0,
+    pricePerTon: Number(state.assignment.pricePerTon) || 0,
+    transactions: state.transactions,
+    expenses: state.expenses
+  });
+
+  recordPublishedSnapshot(snap);
+
   if (!state.offline && sb && state.assignmentId) {
     await sb.from('assignments').update({ status: 'PUBLISHED' }).eq('id', state.assignmentId);
   }
-  recordPublishedSnapshot(buildReportSnapshot());
+
+  // Clear active dashboard work so the worker waits for the next assignment
+  state.transactions = [];
+  state.expenses = [];
+  state.reportStatus = 'PUBLISHED';
+  state.assignmentId = null;
+
   saveState(() => {
     renderWorkerBatchHeader();
     renderAllWorkerTabs();
+    switchWorkerTab('history');
   });
-  alert(state.offline
-    ? "Saved in Offline Queue & Published History! Report will auto-send to Manager as soon as internet reconnects."
-    : "✅ Report Published, Saved to History & Sent Automatically to IHIRWE Management!");
+
+  alert("Report published, saved to Report History, and cleared from active dashboard while waiting for the next assignment.");
 }
