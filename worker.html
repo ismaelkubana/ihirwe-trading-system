@@ -31,20 +31,17 @@
   <div class="portal-banner worker-theme no-print">
     <div>
       <h2 data-i18n="workerBannerTitle">WORKER PORTAL — FIELD SALES & RECONCILIATION</h2>
-      <p>Navigate tabs to manage stock, check revenue, record sales in Tons / kg / 25kg Packages, log expenses, view reports, and browse published history.</p>
+      <p>Follow the workflow: Stock → Selling → Expenses → Revenue → All Transactions → Report → Report History.</p>
     </div>
     <div class="batch-chip">
-      <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Grade A Maize — 1,589,945 RWF/T</span>
+      <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Waiting for Assignment</span>
     </div>
   </div>
 
-  <!-- WORKER NAVIGATION TABS -->
+  <!-- WORKER NAVIGATION TABS IN REQUESTED ORDER -->
   <div class="worker-tabs no-print" role="tablist" aria-label="Worker Portal Sections">
     <button type="button" class="tab-btn active" id="tabBtnStock" role="tab" aria-selected="true" onclick="switchWorkerTab('stock')">
       <span>📦</span><span>Stock</span>
-    </button>
-    <button type="button" class="tab-btn" id="tabBtnRevenue" role="tab" aria-selected="false" onclick="switchWorkerTab('revenue')">
-      <span>💰</span><span>Revenue & Amount</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnSelling" role="tab" aria-selected="false" onclick="switchWorkerTab('selling')">
       <span>🛒</span><span>Selling</span>
@@ -52,25 +49,31 @@
     <button type="button" class="tab-btn" id="tabBtnExpenses" role="tab" aria-selected="false" onclick="switchWorkerTab('expenses')">
       <span>🧾</span><span>Expenses</span>
     </button>
+    <button type="button" class="tab-btn" id="tabBtnRevenue" role="tab" aria-selected="false" onclick="switchWorkerTab('revenue')">
+      <span>💰</span><span>Revenue</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnTransactions" role="tab" aria-selected="false" onclick="switchWorkerTab('transactions')">
+      <span>📋</span><span>All Transactions</span>
+    </button>
     <button type="button" class="tab-btn" id="tabBtnReport" role="tab" aria-selected="false" onclick="switchWorkerTab('report')">
       <span>📄</span><span>Report</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnHistory" role="tab" aria-selected="false" onclick="switchWorkerTab('history')">
-      <span>🕘</span><span>Published History</span>
+      <span>🕘</span><span>Report History</span>
     </button>
   </div>
 
-  <!-- TAB 1: STOCK -->
+  <!-- 1. STOCK TAB -->
   <section id="tabStock" class="worker-tab-panel">
     <div class="grid">
       <div class="card stat-card">
         <h3 data-i18n="assignedStock">Assigned Stock</h3>
-        <div class="val" id="stockAssignedVal">10.00 Tons</div>
-        <small id="stockProductInfo">Product: Grade A Maize</small>
+        <div class="val" id="stockAssignedVal">0.00 Tons</div>
+        <small id="stockProductInfo">Product: None</small>
       </div>
       <div class="card stat-card">
         <h3 data-i18n="remainingStock">Remaining Stock</h3>
-        <div class="val" id="stockRemainingVal">10.00 Tons</div>
+        <div class="val" id="stockRemainingVal">0.00 Tons</div>
         <small id="stockSoldInfo">Sold: 0.00 Tons</small>
       </div>
       <div class="card stat-card">
@@ -79,7 +82,7 @@
         <small>Based on assigned batch tonnage</small>
       </div>
       <div class="card stat-card">
-        <h3>Transactions Logged</h3>
+        <h3>Sales Count</h3>
         <div class="val" id="stockTxCountVal">0</div>
         <small id="stockExpCountVal">Expenses: 0</small>
       </div>
@@ -101,64 +104,16 @@
           <tbody id="stockBreakdownBody"></tbody>
         </table>
       </div>
-      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
-        <button type="button" class="btn" onclick="switchWorkerTab('selling')">Go to Selling Tab →</button>
-        <button type="button" class="btn btn-success" onclick="switchWorkerTab('report')">View Full Report →</button>
+      <div style="margin-top:14px;">
+        <button type="button" class="btn" onclick="switchWorkerTab('selling')">Next: Selling →</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 2: AMOUNT / REVENUE -->
-  <section id="tabRevenue" class="worker-tab-panel hidden">
-    <div class="grid">
-      <div class="card stat-card">
-        <h3>Expected Batch Revenue</h3>
-        <div class="val" id="revTargetVal">15,899,450 RWF</div>
-        <small id="revRateInfo">Rate: 1,589,945 RWF / Ton</small>
-      </div>
-      <div class="card stat-card">
-        <h3 data-i18n="collectedFunds">Cash & Digital Collected</h3>
-        <div class="val" id="revCollectedVal">0 RWF</div>
-        <small id="revCashDigitalInfo">Cash: 0 | MoMo: 0 | I&M Bank: 0</small>
-      </div>
-      <div class="card stat-card">
-        <h3>Open Customer Credit</h3>
-        <div class="val" id="revCreditVal">0 RWF</div>
-        <small>Receivables from partial/credit sales</small>
-      </div>
-      <div class="card stat-card">
-        <h3 data-i18n="realization">Target Realization</h3>
-        <div class="val" id="revRealizationVal">0.0%</div>
-        <small id="revVarianceInfo">Variance: -15,899,450 RWF</small>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 style="margin-top:0;">Revenue & Collection Breakdown</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Revenue / Collection Line</th>
-              <th class="num">Amount (RWF)</th>
-              <th class="num">Share of Target (%)</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody id="revenueBreakdownBody"></tbody>
-        </table>
-      </div>
-      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
-        <button type="button" class="btn" onclick="switchWorkerTab('selling')">Record a Sale →</button>
-        <button type="button" class="btn btn-success" onclick="switchWorkerTab('report')">View Full Report →</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- TAB 3: SELLING -->
+  <!-- 2. SELLING TAB -->
   <section id="tabSelling" class="worker-tab-panel hidden">
     <div class="card">
-      <h2 style="margin-top:0;" data-i18n="logSaleTitle">1. Record Customer Sale & Payment Proof</h2>
+      <h2 style="margin-top:0;" data-i18n="logSaleTitle">Record Customer Sale</h2>
       <form id="saleForm" onsubmit="addSale(event)">
         <div class="form-grid">
           <div class="form-group">
@@ -170,11 +125,11 @@
             <input type="text" id="cQuality" placeholder="e.g. Grade A - Dry" required />
           </div>
           <div class="form-group">
-            <label>Sale Unit Mode *</label>
+            <label>Unit *</label>
             <select id="cUnit" onchange="updateSaleCalcPreview()">
               <option value="ton">Tons (T)</option>
               <option value="kg">Kilograms (kg)</option>
-              <option value="package">Packages (1 Package = 25 kg)</option>
+              <option value="package">Package (1 Package = 25 kg)</option>
             </select>
           </div>
           <div class="form-group">
@@ -182,18 +137,18 @@
             <input type="number" id="cQty" step="0.001" placeholder="e.g. 1.0 or 4 packages" oninput="updateSaleCalcPreview()" required />
           </div>
           <div class="form-group">
-            <label data-i18n="channel">Payment Channel *</label>
+            <label data-i18n="channel">Payment Method *</label>
             <select id="cChannel" onchange="handleChannelChange()">
-              <option value="MTN MoMo">MTN MoMo</option>
+              <option value="MTN">MTN</option>
               <option value="I&M Bank">I&M Bank</option>
-              <option value="Cash at Hand">Cash at Hand</option>
-              <option value="I&M Agent Deposit">I&M Agent Deposit</option>
-              <option value="Partial Paid + Credit">Partial Paid + Credit</option>
+              <option value="Cash">Cash</option>
+              <option value="I&M Agent">I&M Agent</option>
+              <option value="Partial + Credit">Partial + Credit</option>
             </select>
           </div>
           <div class="form-group">
-            <label data-i18n="txId">Payment Invoice / Tx ID *</label>
-            <input type="text" id="cTxId" placeholder="e.g. 32018148427 or Physical Cash" required />
+            <label data-i18n="txId">Invoice / Tx ID *</label>
+            <input type="text" id="cTxId" placeholder="e.g. 32018148427 or Cash" required />
           </div>
           <div class="form-group">
             <label data-i18n="paidRwf">Amount Paid (RWF) *</label>
@@ -204,58 +159,37 @@
             <input type="number" id="cCredit" value="0" />
           </div>
           <div class="form-group">
-            <label data-i18n="proofUpload">Payment Screenshot / Proof *</label>
+            <label data-i18n="proofUpload">Payment Proof</label>
             <input type="file" id="cProof" accept="image/*,.pdf" />
           </div>
         </div>
         <div id="saleCalcHint" style="margin-top:10px; font-size:0.85rem; color:var(--muted);">
-          Converted Quantity: <strong>0.000 T (0 kg)</strong> | Expected Sale Value: <strong>0 RWF</strong> | Remaining Balance: <strong>0 RWF</strong>
+          Converted: <strong>0.000 T (0 kg)</strong> | Expected Value: <strong>0 RWF</strong> | Remaining Balance: <strong>0 RWF</strong>
         </div>
         <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
-          <button type="submit" class="btn" data-i18n="addSaleBtn">+ Add Customer Transaction</button>
-          <button type="button" class="btn" style="background:#475569;" onclick="fillRemainingAsCredit()">Auto-Fill Remaining as Credit</button>
+          <button type="submit" class="btn" data-i18n="addSaleBtn">+ Add Sale</button>
+          <button type="button" class="btn" style="background:#475569;" onclick="fillRemainingAsCredit()">Auto-Fill Credit</button>
           <button type="button" class="btn btn-warning" onclick="switchWorkerTab('expenses')">Next: Expenses →</button>
         </div>
       </form>
     </div>
-
-    <div class="card">
-      <h2 style="margin-top:0;">Logged Sales in This Batch</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Client</th>
-              <th>Quality & Qty</th>
-              <th>Channel</th>
-              <th>Tx ID</th>
-              <th class="num">Paid (RWF)</th>
-              <th class="num">Credit (RWF)</th>
-              <th>Proof & Action</th>
-            </tr>
-          </thead>
-          <tbody id="sellingLogBody"></tbody>
-        </table>
-      </div>
-    </div>
   </section>
 
-  <!-- TAB 4: EXPENSES -->
+  <!-- 3. EXPENSES TAB -->
   <section id="tabExpenses" class="worker-tab-panel hidden">
     <div class="card">
-      <h2 style="margin-top:0;" data-i18n="expenseTitle">2. Add Daily Operating Expenses (End of Batch)</h2>
+      <h2 style="margin-top:0;" data-i18n="expenseTitle">Record Operating Expenses</h2>
       <form id="expenseForm" onsubmit="addExpense(event)" class="form-grid">
         <div class="form-group">
           <label data-i18n="expDesc">Expense Description</label>
-          <input type="text" id="eDesc" placeholder="e.g. Offloading & Transport Voucher" required />
+          <input type="text" id="eDesc" placeholder="e.g. Transport or Offloading" required />
         </div>
         <div class="form-group">
-          <label data-i18n="expAmount">Expense Amount (RWF)</label>
+          <label data-i18n="expAmount">Amount (RWF)</label>
           <input type="number" id="eAmount" placeholder="e.g. 70250" required />
         </div>
         <div class="form-group">
-          <label data-i18n="proofUpload">Receipt Photo</label>
+          <label data-i18n="proofUpload">Receipt</label>
           <input type="file" id="eProof" accept="image/*,.pdf" />
         </div>
         <div class="form-group" style="justify-content:flex-end;">
@@ -265,7 +199,7 @@
     </div>
 
     <div class="card">
-      <h2 style="margin-top:0;">Operating Expenses List (<span id="expensesTotalLabel">0 RWF</span>)</h2>
+      <h2 style="margin-top:0;">Expenses (<span id="expensesTotalLabel">0 RWF</span>)</h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -281,12 +215,79 @@
         </table>
       </div>
       <div style="margin-top:14px;">
-        <button type="button" class="btn btn-success" onclick="switchWorkerTab('report')">Prepare & Open Full Report →</button>
+        <button type="button" class="btn" onclick="switchWorkerTab('revenue')">Next: Revenue →</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 5: REPORT -->
+  <!-- 4. REVENUE TAB (ONLY USED PAYMENT METHODS + BEFORE & AFTER MINUS EXPENSES) -->
+  <section id="tabRevenue" class="worker-tab-panel hidden">
+    <div class="grid">
+      <div class="card stat-card">
+        <h3>Revenue Before Minus Expenses</h3>
+        <div class="val" id="revBeforeExpVal">0 RWF</div>
+        <small id="revPaidCreditInfo">Paid: 0 | Credit: 0</small>
+      </div>
+      <div class="card stat-card">
+        <h3>Expenses</h3>
+        <div class="val" id="revExpensesVal">0 RWF</div>
+        <small>Deducted from revenue</small>
+      </div>
+      <div class="card stat-card">
+        <h3>Revenue After Minus Expenses</h3>
+        <div class="val" id="revAfterExpVal">0 RWF</div>
+        <small id="revAfterPctInfo">0.0% of batch target</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Used Payment Methods & Revenue Summary</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Payment Method</th>
+              <th class="num">Amount (RWF)</th>
+              <th class="num">Share of Target (%)</th>
+            </tr>
+          </thead>
+          <tbody id="revenueUsedMethodsBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;">
+        <button type="button" class="btn" onclick="switchWorkerTab('transactions')">Next: All Transactions →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ALL TRANSACTIONS TAB (CUSTOMER SALES ONLY, NO EXPENSES) -->
+  <section id="tabTransactions" class="worker-tab-panel hidden">
+    <div class="card">
+      <h2 style="margin-top:0;">All Customer Transactions</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Client</th>
+              <th>Quality & Qty</th>
+              <th>Method</th>
+              <th>Tx ID</th>
+              <th class="num">Paid (RWF)</th>
+              <th class="num">Credit (RWF)</th>
+              <th>Proof & Action</th>
+            </tr>
+          </thead>
+          <tbody id="allTransactionsBody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;">
+        <button type="button" class="btn btn-success" onclick="switchWorkerTab('report')">Next: Report →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. REPORT TAB -->
   <section id="tabReport" class="worker-tab-panel hidden">
     <div class="card report-sheet" id="officialReport">
       <div class="report-header">
@@ -296,9 +297,9 @@
           <strong data-i18n="reportTitle">Daily Sales & Payment Reconciliation Report</strong>
         </div>
         <div style="text-align:right; font-size:0.85rem;">
-          <div><strong>Trading Date:</strong> <span id="repDate"></span></div>
+          <div><strong>Date:</strong> <span id="repDate"></span></div>
           <div><strong>Worker:</strong> <span id="repWorker">Jean Claude (Sales)</span></div>
-          <div><strong>Status:</strong> <span id="repStatus" style="color:var(--warning); font-weight:700;">DRAFT (IN PROGRESS)</span></div>
+          <div><strong>Status:</strong> <span id="repStatus" style="color:var(--warning); font-weight:700;">DRAFT</span></div>
         </div>
       </div>
 
@@ -314,10 +315,9 @@
           <table>
             <thead>
               <tr>
-                <th>Reconciliation Component</th>
+                <th>Summary Item</th>
                 <th class="num">Amount (RWF)</th>
                 <th class="num">Share (%)</th>
-                <th>Audit & Verification Notes</th>
               </tr>
             </thead>
             <tbody id="execSummaryBody"></tbody>
@@ -326,20 +326,18 @@
       </div>
 
       <div class="report-section">
-        <h3>Report Body — Itemized Transactions, Expenses & Client Totals</h3>
-        <h4 style="margin:10px 0 6px;">Itemized Client & Payment Invoice Verification Register</h4>
+        <h3>Body — Customer Transactions & Multi-Payment Clients</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>Client Name</th>
+                <th>Client</th>
                 <th>Quality & Qty</th>
-                <th>Channel / Status</th>
-                <th>Invoice / Tx ID</th>
-                <th>Date & Time</th>
+                <th>Method</th>
+                <th>Tx ID</th>
                 <th class="num">Paid (RWF)</th>
-                <th class="num">Credit / Exp.</th>
+                <th class="num">Credit (RWF)</th>
                 <th>Proof & Action</th>
               </tr>
             </thead>
@@ -347,16 +345,16 @@
           </table>
         </div>
 
-        <h4 style="margin:18px 0 6px;">Multi-Payment Client Audit Subtotals</h4>
+        <h4 style="margin:16px 0 6px;">Multi-Payment & Credit Clients</h4>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Client Name</th>
-                <th>Combined Payment Invoices / Tx IDs</th>
-                <th class="num">Total Paid (RWF)</th>
-                <th class="num">Open Credit (RWF)</th>
-                <th class="num">Total Value (RWF)</th>
+                <th>Client</th>
+                <th>Tx IDs</th>
+                <th class="num">Paid (RWF)</th>
+                <th class="num">Credit (RWF)</th>
+                <th class="num">Total (RWF)</th>
               </tr>
             </thead>
             <tbody id="multiClientBody"></tbody>
@@ -365,41 +363,24 @@
       </div>
 
       <div class="report-section">
-        <h3>Conclusion & Worker Confirmation</h3>
+        <h3>Conclusion</h3>
         <p id="reportConclusionText" style="margin:0 0 10px;"></p>
         <p style="margin:0; font-weight:700; color:var(--primary-dark);">
-          Worker Confirmation: I, <span id="conclusionWorkerName">Jean Claude (Sales)</span>, confirm that I am sure of the figures, quantities, payment channels, and proofs recorded in this report.
+          Confirmation: I, <span id="conclusionWorkerName">Jean Claude (Sales)</span>, confirm that I am sure of the information in this report.
         </p>
-        <div class="sign-grid">
-          <div class="sign-box">
-            <strong>Prepared & Confirmed By (Worker)</strong><br/><br/>
-            Name & Signature: ______________________
-          </div>
-          <div class="sign-box">
-            <strong>Verified By (Accounts / Cashier)</strong><br/><br/>
-            Name & Signature: ______________________
-          </div>
-          <div class="sign-box">
-            <strong>Approved By (Management)</strong><br/><br/>
-            Name & Signature: ______________________
-          </div>
-        </div>
       </div>
 
       <div class="no-print" style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
-        <button type="button" id="btnPublish" class="btn btn-success" onclick="publishReport()" data-i18n="publishBtn">🚀 Publish & Send Automatically to Manager</button>
-        <button type="button" class="btn" onclick="window.print()" data-i18n="printBtn">🖨️ Export / Print Official PDF</button>
+        <button type="button" id="btnPublish" class="btn btn-success" onclick="publishReport()" data-i18n="publishBtn">🚀 Publish Report & Clear Dashboard</button>
+        <button type="button" class="btn" onclick="window.print()" data-i18n="printBtn">🖨️ Print / PDF</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 6: PUBLISHED HISTORY -->
+  <!-- 7. REPORT HISTORY TAB (WITH VIEW BUTTON TO REVIEW ANY PUBLISHED REPORT) -->
   <section id="tabHistory" class="worker-tab-panel hidden">
     <div class="card">
-      <h2 style="margin-top:0;">Published Reports History</h2>
-      <p style="margin:0 0 14px; color:var(--muted); font-size:0.88rem;">
-        All reports that have been published or verified appear here automatically.
-      </p>
+      <h2 style="margin-top:0;">Report History</h2>
       <div class="table-wrap">
         <table>
           <thead>
@@ -407,15 +388,24 @@
               <th>Date</th>
               <th>Batch / Product</th>
               <th>Worker</th>
-              <th class="num">Sold (Tons)</th>
-              <th class="num">Collected (RWF)</th>
+              <th class="num">Before Exp. (RWF)</th>
               <th class="num">Expenses (RWF)</th>
+              <th class="num">After Exp. (RWF)</th>
               <th>Status</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="publishedHistoryBody"></tbody>
         </table>
       </div>
+    </div>
+
+    <div id="historyViewerCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h2 style="margin:0;">Reviewing Historical Report</h2>
+        <button type="button" class="btn" onclick="closeHistoryReportView()">Close Review</button>
+      </div>
+      <div id="historyViewerContainer"></div>
     </div>
   </section>
 
