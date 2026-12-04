@@ -1,9 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
   initLang();
   if (state.role === 'manager') {
-    window.location.replace('./manager.html');
+    window.location.replace('/manager');
   } else if (state.role === 'worker') {
-    window.location.replace('./worker.html');
+    window.location.replace('/worker');
   }
 });
 
@@ -19,5 +19,5 @@ function handleLogin(e) {
 
   state.role = role;
   localStorage.setItem('ihirwe_state', JSON.stringify(state));
-  window.location.href = role === 'manager' ? './manager.html' : './worker.html';
+  window.location.href = role === 'manager' ? '/manager' : '/worker';
 }
