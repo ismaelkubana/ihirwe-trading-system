@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ihirwe-cache-v1.0';
+const CACHE_NAME = 'ihirwe-cache-v1.2';
 const ASSETS = [
   './',
   './index.html',
