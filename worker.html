@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f4c81" />
+  <meta name="theme-color" content="#115e59" />
   <title>IHIRWE Trading Co. Ltd — Worker Portal</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
@@ -16,7 +16,7 @@
     <small>TIN: 107287445 | I&M Bank: 20091824001</small>
   </div>
   <div class="controls">
-    <span id="connStatus" class="status-badge online" onclick="toggleOffline()">● Online (Cloud Synced)</span>
+    <span id="connStatus" class="status-badge online" onclick="toggleOffline()">● Online (Auto-Sync)</span>
     <select id="langSelect" onchange="changeLang(this.value)">
       <option value="en">English (Default)</option>
       <option value="rw">Kinyarwanda</option>
@@ -31,32 +31,32 @@
   <div class="portal-banner worker-theme no-print">
     <div>
       <h2 data-i18n="workerBannerTitle">WORKER PORTAL — FIELD SALES & RECONCILIATION</h2>
-      <p>Switch tabs to inspect stock, check revenue targets, record sales and expenses, and generate the final report.</p>
+      <p>Navigate tabs to manage stock, check revenue, record sales in Tons / kg / 25kg Packages, log expenses, view reports, and browse published history.</p>
     </div>
-    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-      <div class="batch-chip">
-        <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Grade A Maize — 1,589,945 RWF/T</span>
-      </div>
-      <button type="button" class="btn" onclick="loadLatestFromCloud(renderWorkerBatchHeader)">🔄 Sync Batch</button>
+    <div class="batch-chip">
+      <strong data-i18n="activeBatchLabel">Active Batch</strong>: <span id="workerBatchSummary">Grade A Maize — 1,589,945 RWF/T</span>
     </div>
   </div>
 
   <!-- WORKER NAVIGATION TABS -->
   <div class="worker-tabs no-print" role="tablist" aria-label="Worker Portal Sections">
     <button type="button" class="tab-btn active" id="tabBtnStock" role="tab" aria-selected="true" onclick="switchWorkerTab('stock')">
-      <span>📦</span><span class="tab-label">Stock</span>
+      <span>📦</span><span>Stock</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnRevenue" role="tab" aria-selected="false" onclick="switchWorkerTab('revenue')">
-      <span>💰</span><span class="tab-label">Revenue & Amount</span>
+      <span>💰</span><span>Revenue & Amount</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnSelling" role="tab" aria-selected="false" onclick="switchWorkerTab('selling')">
-      <span>🛒</span><span class="tab-label">Selling</span>
+      <span>🛒</span><span>Selling</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnExpenses" role="tab" aria-selected="false" onclick="switchWorkerTab('expenses')">
-      <span>🧾</span><span class="tab-label">Expenses</span>
+      <span>🧾</span><span>Expenses</span>
     </button>
     <button type="button" class="tab-btn" id="tabBtnReport" role="tab" aria-selected="false" onclick="switchWorkerTab('report')">
-      <span>📄</span><span class="tab-label">Report</span>
+      <span>📄</span><span>Report</span>
+    </button>
+    <button type="button" class="tab-btn" id="tabBtnHistory" role="tab" aria-selected="false" onclick="switchWorkerTab('history')">
+      <span>🕘</span><span>Published History</span>
     </button>
   </div>
 
@@ -119,7 +119,7 @@
       <div class="card stat-card">
         <h3 data-i18n="collectedFunds">Cash & Digital Collected</h3>
         <div class="val" id="revCollectedVal">0 RWF</div>
-        <small id="revCashDigitalInfo">Cash: 0 | Digital: 0</small>
+        <small id="revCashDigitalInfo">Cash: 0 | MoMo: 0 | I&M Bank: 0</small>
       </div>
       <div class="card stat-card">
         <h3>Open Customer Credit</h3>
@@ -170,13 +170,22 @@
             <input type="text" id="cQuality" placeholder="e.g. Grade A - Dry" required />
           </div>
           <div class="form-group">
-            <label data-i18n="qtyTons">Quantity Sold (Tons) *</label>
-            <input type="number" id="cTons" step="0.001" placeholder="e.g. 1.0" oninput="updateSaleCalcPreview()" required />
+            <label>Sale Unit Mode *</label>
+            <select id="cUnit" onchange="updateSaleCalcPreview()">
+              <option value="ton">Tons (T)</option>
+              <option value="kg">Kilograms (kg)</option>
+              <option value="package">Packages (1 Package = 25 kg)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label id="qtyInputLabel" data-i18n="qtyTons">Quantity Sold *</label>
+            <input type="number" id="cQty" step="0.001" placeholder="e.g. 1.0 or 4 packages" oninput="updateSaleCalcPreview()" required />
           </div>
           <div class="form-group">
             <label data-i18n="channel">Payment Channel *</label>
             <select id="cChannel" onchange="handleChannelChange()">
-              <option value="MoMo / I&M Bank">MTN MoMo / I&M Bank</option>
+              <option value="MTN MoMo">MTN MoMo</option>
+              <option value="I&M Bank">I&M Bank</option>
               <option value="Cash at Hand">Cash at Hand</option>
               <option value="I&M Agent Deposit">I&M Agent Deposit</option>
               <option value="Partial Paid + Credit">Partial Paid + Credit</option>
@@ -199,8 +208,8 @@
             <input type="file" id="cProof" accept="image/*,.pdf" />
           </div>
         </div>
-        <div id="saleCalcHint" style="margin-top:10px; font-size:0.84rem; color:var(--muted);">
-          Expected Sale Value: <strong>0 RWF</strong> | Remaining Balance: <strong>0 RWF</strong>
+        <div id="saleCalcHint" style="margin-top:10px; font-size:0.85rem; color:var(--muted);">
+          Converted Quantity: <strong>0.000 T (0 kg)</strong> | Expected Sale Value: <strong>0 RWF</strong> | Remaining Balance: <strong>0 RWF</strong>
         </div>
         <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
           <button type="submit" class="btn" data-i18n="addSaleBtn">+ Add Customer Transaction</button>
@@ -218,7 +227,7 @@
             <tr>
               <th>#</th>
               <th>Client</th>
-              <th>Quality / Qty</th>
+              <th>Quality & Qty</th>
               <th>Channel</th>
               <th>Tx ID</th>
               <th class="num">Paid (RWF)</th>
@@ -277,7 +286,7 @@
     </div>
   </section>
 
-  <!-- TAB 5: REPORT (PREPARED FROM STOCK + REVENUE + SELLING + EXPENSES) -->
+  <!-- TAB 5: REPORT -->
   <section id="tabReport" class="worker-tab-panel hidden">
     <div class="card report-sheet" id="officialReport">
       <div class="report-header">
@@ -293,84 +302,119 @@
         </div>
       </div>
 
-      <!-- Hidden KPI elements kept so shared.js renderReport() stays compatible -->
-      <div class="hidden">
-        <span id="kpiAssigned"></span><span id="kpiPriceInfo"></span>
-        <span id="kpiRemaining"></span><span id="kpiSoldInfo"></span>
-        <span id="kpiCollected"></span><span id="kpiCreditInfo"></span>
-        <span id="kpiRealization"></span><span id="kpiVariance"></span>
+      <div class="report-section">
+        <h3>Introduction</h3>
+        <p id="reportIntroText" style="margin:0;"></p>
       </div>
 
-      <h3>1. Executive Reconciliation Summary</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Reconciliation Component</th>
-              <th class="num">Amount (RWF)</th>
-              <th class="num">Share (%)</th>
-              <th>Audit & Verification Notes</th>
-            </tr>
-          </thead>
-          <tbody id="execSummaryBody"></tbody>
-        </table>
-      </div>
-
-      <h3 style="margin-top:22px;">2. Itemized Client & Payment Invoice Verification Register</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Client Name</th>
-              <th>Quality / Qty</th>
-              <th>Channel / Status</th>
-              <th>Invoice / Tx ID</th>
-              <th>Date & Time</th>
-              <th class="num">Paid (RWF)</th>
-              <th class="num">Credit / Exp.</th>
-              <th>Proof & Action</th>
-            </tr>
-          </thead>
-          <tbody id="registerBody"></tbody>
-        </table>
-      </div>
-
-      <h3 style="margin-top:22px;">3. Multi-Payment Client Audit Subtotals</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Client Name</th>
-              <th>Combined Payment Invoices / Tx IDs</th>
-              <th class="num">Total Paid (RWF)</th>
-              <th class="num">Open Credit (RWF)</th>
-              <th class="num">Total Value (RWF)</th>
-            </tr>
-          </thead>
-          <tbody id="multiClientBody"></tbody>
-        </table>
-      </div>
-
-      <h3 style="margin-top:22px;">4. Management Verification & Sign-Off</h3>
-      <div class="sign-grid">
-        <div class="sign-box">
-          <strong>Prepared By (Sales / Marketing)</strong><br/><br/>
-          Name & Signature: ______________________
-        </div>
-        <div class="sign-box">
-          <strong>Verified By (Accounts / Cashier)</strong><br/><br/>
-          Name & Signature: ______________________
-        </div>
-        <div class="sign-box">
-          <strong>Approved By (Management)</strong><br/><br/>
-          Name & Signature: ______________________
+      <div class="report-section">
+        <h3>Executive Summary</h3>
+        <p id="reportExecNarrative" style="margin:0 0 12px;"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Reconciliation Component</th>
+                <th class="num">Amount (RWF)</th>
+                <th class="num">Share (%)</th>
+                <th>Audit & Verification Notes</th>
+              </tr>
+            </thead>
+            <tbody id="execSummaryBody"></tbody>
+          </table>
         </div>
       </div>
 
-      <div class="no-print" style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+      <div class="report-section">
+        <h3>Report Body — Itemized Transactions, Expenses & Client Totals</h3>
+        <h4 style="margin:10px 0 6px;">Itemized Client & Payment Invoice Verification Register</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Client Name</th>
+                <th>Quality & Qty</th>
+                <th>Channel / Status</th>
+                <th>Invoice / Tx ID</th>
+                <th>Date & Time</th>
+                <th class="num">Paid (RWF)</th>
+                <th class="num">Credit / Exp.</th>
+                <th>Proof & Action</th>
+              </tr>
+            </thead>
+            <tbody id="registerBody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:18px 0 6px;">Multi-Payment Client Audit Subtotals</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Client Name</th>
+                <th>Combined Payment Invoices / Tx IDs</th>
+                <th class="num">Total Paid (RWF)</th>
+                <th class="num">Open Credit (RWF)</th>
+                <th class="num">Total Value (RWF)</th>
+              </tr>
+            </thead>
+            <tbody id="multiClientBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h3>Conclusion & Worker Confirmation</h3>
+        <p id="reportConclusionText" style="margin:0 0 10px;"></p>
+        <p style="margin:0; font-weight:700; color:var(--primary-dark);">
+          Worker Confirmation: I, <span id="conclusionWorkerName">Jean Claude (Sales)</span>, confirm that I am sure of the figures, quantities, payment channels, and proofs recorded in this report.
+        </p>
+        <div class="sign-grid">
+          <div class="sign-box">
+            <strong>Prepared & Confirmed By (Worker)</strong><br/><br/>
+            Name & Signature: ______________________
+          </div>
+          <div class="sign-box">
+            <strong>Verified By (Accounts / Cashier)</strong><br/><br/>
+            Name & Signature: ______________________
+          </div>
+          <div class="sign-box">
+            <strong>Approved By (Management)</strong><br/><br/>
+            Name & Signature: ______________________
+          </div>
+        </div>
+      </div>
+
+      <div class="no-print" style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
         <button type="button" id="btnPublish" class="btn btn-success" onclick="publishReport()" data-i18n="publishBtn">🚀 Publish & Send Automatically to Manager</button>
         <button type="button" class="btn" onclick="window.print()" data-i18n="printBtn">🖨️ Export / Print Official PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: PUBLISHED HISTORY -->
+  <section id="tabHistory" class="worker-tab-panel hidden">
+    <div class="card">
+      <h2 style="margin-top:0;">Published Reports History</h2>
+      <p style="margin:0 0 14px; color:var(--muted); font-size:0.88rem;">
+        All reports that have been published or verified appear here automatically.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Batch / Product</th>
+              <th>Worker</th>
+              <th class="num">Sold (Tons)</th>
+              <th class="num">Collected (RWF)</th>
+              <th class="num">Expenses (RWF)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="publishedHistoryBody"></tbody>
+        </table>
       </div>
     </div>
   </section>
