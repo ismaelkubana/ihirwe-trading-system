@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f4c81" />
+  <title>IHIRWE Trading Co. Ltd — Manager Portal</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>IHIRWE TRADING CO. LTD — MANAGER</h1>
+    <small>TIN: 107287445 | I&M Bank: 20091824001</small>
+  </div>
+  <div class="controls">
+    <span id="connStatus" class="status-badge online" onclick="toggleOffline()">● Online (Cloud Synced)</span>
+    <select id="langSelect" onchange="changeLang(this.value)">
+      <option value="en">English (Default)</option>
+      <option value="rw">Kinyarwanda</option>
+      <option value="fr">Français</option>
+    </select>
+    <button type="button" class="role-btn" onclick="logoutPortal()" data-i18n="logoutBtn">Sign Out</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="portal-banner manager-theme no-print">
+    <div>
+      <h2 data-i18n="managerBannerTitle">MANAGER PORTAL — BATCH ASSIGNMENT & REPORT AUDIT</h2>
+      <p data-i18n="managerBannerDesc">Assign stock batches and prices, sync worker submissions from cloud, reopen drafts if needed, and verify reports.</p>
+    </div>
+    <button type="button" class="btn" onclick="loadLatestFromCloud(syncManagerInputs)" data-i18n="refreshCloudBtn">🔄 Sync Latest Cloud Data</button>
+  </div>
+
+  <!-- KPI SUMMARY -->
+  <div class="grid no-print">
+    <div class="card stat-card">
+      <h3 data-i18n="assignedStock">Assigned Stock</h3>
+      <div class="val" id="kpiAssigned">10.00 Tons</div>
+      <small id="kpiPriceInfo">Target: 15,899,450 RWF</small>
+    </div>
+    <div class="card stat-card">
+      <h3 data-i18n="remainingStock">Remaining Stock</h3>
+      <div class="val" id="kpiRemaining">10.00 Tons</div>
+      <small id="kpiSoldInfo">0.00 Tons Sold</small>
+    </div>
+    <div class="card stat-card">
+      <h3 data-i18n="collectedFunds">Cash & Digital Collected</h3>
+      <div class="val" id="kpiCollected">0 RWF</div>
+      <small id="kpiCreditInfo">Credit Owed: 0 RWF</small>
+    </div>
+    <div class="card stat-card">
+      <h3 data-i18n="realization">Target Realization</h3>
+      <div class="val" id="kpiRealization">0.0%</div>
+      <small id="kpiVariance">Variance: -15,899,450 RWF</small>
+    </div>
+  </div>
+
+  <!-- ASSIGN TASK -->
+  <div class="card no-print">
+    <h2 style="margin-top:0;" data-i18n="assignTaskTitle">Manager: Assign Batch & Set Price</h2>
+    <div class="form-grid">
+      <div class="form-group">
+        <label data-i18n="workerName">Worker Name</label>
+        <input type="text" id="mWorker" value="Jean Claude (Sales)" />
+      </div>
+      <div class="form-group">
+        <label data-i18n="productName">Product & Quality</label>
+        <input type="text" id="mProduct" value="Grade A Maize / Cement Batch" />
+      </div>
+      <div class="form-group">
+        <label data-i18n="tonsAssigned">Quantity (Tons)</label>
+        <input type="number" id="mTons" step="0.01" value="10" />
+      </div>
+      <div class="form-group">
+        <label data-i18n="pricePerTon">Price per Ton (RWF)</label>
+        <input type="number" id="mPrice" value="1589945" />
+      </div>
+      <div class="form-group" style="justify-content:flex-end;">
+        <button type="button" class="btn" onclick="assignTask()" data-i18n="assignBtn">Assign Batch to Worker</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECONCILIATION REPORT -->
+  <div class="card report-sheet" id="officialReport">
+    <div class="report-header">
+      <div>
+        <h2>IHIRWE TRADING CO LTD</h2>
+        <div>TIN: 107287445 | I&M BANK ACCT: 20091824001</div>
+        <strong data-i18n="reportTitle">Daily Sales & Payment Reconciliation Report</strong>
+      </div>
+      <div style="text-align:right; font-size:0.85rem;">
+        <div><strong>Trading Date:</strong> <span id="repDate"></span></div>
+        <div><strong>Worker:</strong> <span id="repWorker">Jean Claude (Sales)</span></div>
+        <div><strong>Status:</strong> <span id="repStatus" style="color:var(--warning); font-weight:700;">DRAFT (IN PROGRESS)</span></div>
+      </div>
+    </div>
+
+    <h3>1. Executive Reconciliation Summary</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Reconciliation Component</th>
+            <th class="num">Amount (RWF)</th>
+            <th class="num">Share (%)</th>
+            <th>Audit & Verification Notes</th>
+          </tr>
+        </thead>
+        <tbody id="execSummaryBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;">2. Itemized Client & Payment Invoice Verification Register</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Client Name</th>
+            <th>Quality / Qty</th>
+            <th>Channel / Status</th>
+            <th>Invoice / Tx ID</th>
+            <th>Date & Time</th>
+            <th class="num">Paid (RWF)</th>
+            <th class="num">Credit / Exp.</th>
+            <th>Proof & Action</th>
+          </tr>
+        </thead>
+        <tbody id="registerBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;">3. Multi-Payment Client Audit Subtotals</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Client Name</th>
+            <th>Combined Payment Invoices / Tx IDs</th>
+            <th class="num">Total Paid (RWF)</th>
+            <th class="num">Open Credit (RWF)</th>
+            <th class="num">Total Value (RWF)</th>
+          </tr>
+        </thead>
+        <tbody id="multiClientBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;">4. Management Verification & Sign-Off</h3>
+    <div class="sign-grid">
+      <div class="sign-box">
+        <strong>Prepared By (Sales / Marketing)</strong><br/><br/>
+        Name & Signature: ______________________
+      </div>
+      <div class="sign-box">
+        <strong>Verified By (Accounts / Cashier)</strong><br/><br/>
+        Name & Signature: ______________________
+      </div>
+      <div class="sign-box">
+        <strong>Approved By (Management)</strong><br/><br/>
+        Name & Signature: ______________________
+      </div>
+    </div>
+
+    <div class="no-print" style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+      <button type="button" id="btnReopenDraft" class="btn btn-warning hidden" onclick="reopenDraft()" data-i18n="reopenDraftBtn">🔓 Reopen Draft (Allow Proof Edit)</button>
+      <button type="button" id="btnApproveReport" class="btn btn-success hidden" onclick="approveReport()" data-i18n="approveReportBtn">✅ Mark Manager Verified</button>
+      <button type="button" class="btn" onclick="window.print()" data-i18n="printBtn">🖨️ Export / Print Official PDF</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="languages.js"></script>
+<script src="shared.js"></script>
+<script src="manager.js"></script>
+</body>
+</html>
