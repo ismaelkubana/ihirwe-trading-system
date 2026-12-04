@@ -99,3 +99,21 @@ th { background: #f8fafc; font-weight: 700; color: var(--primary-dark); }
   body { background: #fff; }
   .report-sheet { border: none; padding: 0; }
 }
+
+.login-wrap {
+  max-width: 440px;
+  margin: 48px auto;
+}
+.login-box {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.login-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: #f8fafc;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
