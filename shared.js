@@ -48,7 +48,7 @@ function isReportLocked() {
 
 function requireRole(expectedRole) {
   if (state.role !== expectedRole) {
-    window.location.replace('./index.html');
+    window.location.replace('/');
     return false;
   }
   return true;
@@ -57,7 +57,7 @@ function requireRole(expectedRole) {
 function logoutPortal() {
   state.role = null;
   localStorage.setItem('ihirwe_state', JSON.stringify(state));
-  window.location.replace('./index.html');
+  window.location.replace('/');
 }
 
 function saveState(afterRender) {
